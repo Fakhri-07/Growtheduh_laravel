@@ -62,47 +62,6 @@ class SiteTest extends TestCase
             ->assertDontSee('javascript:alert', false);
     }
 
-    public function test_review_is_saved_as_pending_and_hidden(): void
-    {
-        $this->post('/ulasan', [
-            'display_name' => 'Ibu R.', 'rating' => 5, 'content' => 'Sangat membantu dan hangat.', 'consent' => '1',
-        ])->assertRedirect();
-
-        $review = Testimonial::query()->sole();
-        $this->assertSame('pending', $review->status);
-        $this->assertFalse($review->is_verified);
-        $this->get('/ulasan')->assertDontSee('Sangat membantu dan hangat.');
-    }
-
-    public function test_visitor_cannot_approve_or_verify_own_review(): void
-    {
-        $this->post('/ulasan', [
-            'display_name' => 'Penyusup', 'rating' => 5, 'content' => 'Mencoba menyetujui sendiri.', 'consent' => '1',
-            'status' => 'approved', 'is_verified' => '1', 'approved_at' => now()->toDateTimeString(),
-        ]);
-
-        $review = Testimonial::query()->sole();
-        $this->assertSame('pending', $review->status);
-        $this->assertFalse($review->is_verified);
-        $this->assertNull($review->approved_at);
-    }
-
-    public function test_review_requires_consent_and_valid_rating(): void
-    {
-        $this->post('/ulasan', ['display_name' => 'Tanpa', 'rating' => 5, 'content' => 'Tanpa persetujuan publikasi.'])
-            ->assertSessionHasErrors('consent');
-        $this->post('/ulasan', ['display_name' => 'Rating', 'rating' => 9, 'content' => 'Rating tidak valid sama sekali.', 'consent' => '1'])
-            ->assertSessionHasErrors('rating');
-        $this->assertSame(0, Testimonial::query()->count());
-    }
-
-    public function test_honeypot_submissions_are_not_stored(): void
-    {
-        $this->post('/ulasan', ['display_name' => 'Bot', 'rating' => 5, 'content' => 'spam spam spam spam', 'consent' => '1', 'website' => 'http://spam'])
-            ->assertRedirect();
-        $this->assertSame(0, Testimonial::query()->count());
-    }
-
     public function test_approved_reviews_are_public(): void
     {
         $review = new Testimonial(['display_name' => 'Bapak A.', 'rating' => 4, 'content' => 'Pengalaman yang baik.', 'consent_publication' => true]);

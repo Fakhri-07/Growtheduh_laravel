@@ -47,15 +47,29 @@
             <p class="mt-3 text-muted">Ulasan Anda membantu orang lain mengenal GROWTHEDUH. Semua ulasan akan ditinjau terlebih dahulu sebelum ditampilkan.</p>
 
             <div class="mt-8">
-                @if (session('review_sent'))
-                    <div role="status" class="flex flex-col items-center rounded-2xl border border-brand/20 bg-brand-soft px-6 py-12 text-center">
-                        <x-ui-icon name="circle-check" class="h-10 w-10 text-brand" />
-                        <p class="mt-4 font-display text-xl text-ink">Ulasan terkirim</p>
-                        <p class="mt-2 max-w-md text-sm text-ink/75">Terima kasih! Ulasan Anda akan ditinjau oleh tim GROWTHEDUH sebelum ditampilkan.</p>
-                    </div>
+                @auth
+                    @if (auth()->user()->isPatient())
+                        <div class="flex flex-col items-center rounded-2xl border border-brand/20 bg-brand-soft px-6 py-10 text-center">
+                            <x-ui-icon name="message-square-quote" class="h-10 w-10 text-brand" />
+                            <p class="mt-4 font-display text-xl text-ink">Pilih psikolog dan tulis ulasan Anda</p>
+                            <p class="mt-2 max-w-md text-sm text-ink/75">Ulasan dan riwayatnya tersimpan di akun pasien Anda.</p>
+                            <a href="{{ route('patient.reviews.index') }}" class="btn-primary mt-6"><x-ui-icon name="send" class="h-4 w-4" /> Tulis ulasan</a>
+                        </div>
+                    @else
+                        <x-empty-state icon="info" title="Ulasan ditulis oleh pasien"
+                            description="Hanya akun pasien yang dapat menulis ulasan untuk psikolog GROWTHEDUH." />
+                    @endif
                 @else
-                    @include('partials.review-form')
-                @endif
+                    <div class="flex flex-col items-center rounded-2xl border border-line bg-canvas px-6 py-10 text-center">
+                        <x-ui-icon name="lock" class="h-10 w-10 text-brand" />
+                        <p class="mt-4 font-display text-xl text-ink">Masuk untuk menulis ulasan</p>
+                        <p class="mt-2 max-w-md text-sm text-muted">Ulasan dapat ditulis oleh pasien GROWTHEDUH yang sudah memiliki akun, agar Anda dapat melihat riwayat dan status ulasan Anda.</p>
+                        <div class="mt-6 flex flex-wrap justify-center gap-3">
+                            <a href="{{ route('login') }}" class="btn-primary"><x-ui-icon name="log-in" class="h-4 w-4" /> Masuk</a>
+                            <a href="{{ route('register') }}" class="btn-outline"><x-ui-icon name="user-plus" class="h-4 w-4" /> Daftar sebagai pasien</a>
+                        </div>
+                    </div>
+                @endauth
             </div>
         </div>
     </section>

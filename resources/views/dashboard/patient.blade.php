@@ -36,6 +36,28 @@
                         </dl>
                     </section>
 
+                    <section class="card p-6" aria-labelledby="judul-ulasan">
+                        <div class="flex items-center justify-between gap-3">
+                            <h2 id="judul-ulasan" class="text-lg font-semibold text-ink">Ulasan saya</h2>
+                            <span class="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand-dark">{{ $reviewCount }} ulasan</span>
+                        </div>
+                        @if ($latestReview)
+                            <div class="mt-4 rounded-xl bg-canvas p-4">
+                                <div class="flex items-center justify-between gap-2">
+                                    <x-star-rating :value="$latestReview->rating" :size="14" />
+                                    <span class="text-xs text-muted">{{ $latestReview->statusLabel() }}</span>
+                                </div>
+                                <p class="mt-2 line-clamp-2 text-sm text-ink/80">{{ $latestReview->content }}</p>
+                                <p class="mt-2 text-xs text-muted">{{ $latestReview->doctor?->name }} · {{ $latestReview->created_at?->translatedFormat('j M Y') }}</p>
+                            </div>
+                        @else
+                            <p class="mt-2 text-sm text-muted">Anda belum menulis ulasan. Bagikan pengalaman Anda bersama psikolog GROWTHEDUH.</p>
+                        @endif
+                        <a href="{{ route('patient.reviews.index') }}" class="btn-outline mt-4 w-full">
+                            <x-ui-icon name="message-square-quote" class="h-4 w-4" /> Tulis & lihat ulasan
+                        </a>
+                    </section>
+
                     @if ($settings->whatsappUrl())
                         <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand via-brand to-brand-dark p-6 text-white shadow-lift">
                             <div aria-hidden="true" class="absolute -top-10 -right-10 h-28 w-28 rounded-full bg-leaf/30 blur-2xl"></div>

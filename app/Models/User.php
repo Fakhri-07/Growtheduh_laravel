@@ -10,7 +10,9 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -78,6 +80,29 @@ class User extends Authenticatable implements FilamentUser
     public function doctorProfile(): HasOne
     {
         return $this->hasOne(DoctorProfile::class);
+    }
+
+    /** Reviews this patient wrote. */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Testimonial::class, 'user_id');
+    }
+
+    /** Reviews written about this psychologist. */
+    public function receivedReviews(): HasMany
+    {
+        return $this->hasMany(Testimonial::class, 'doctor_id');
+    }
+
+    /**
+     * Psychologists a patient may review: active, role "doctor" and approved
+     * by an admin (the same rule that lets them sign in).
+     */
+    public function scopeReviewableDoctors(Builder $query): Builder
+    {
+        return $query->where('role', Role::Doctor->value)
+            ->where('is_active', true)
+            ->whereHas('doctorProfile', fn (Builder $q) => $q->where('verification_status', VerificationStatus::Approved->value));
     }
 
     public function hasRole(Role $role): bool

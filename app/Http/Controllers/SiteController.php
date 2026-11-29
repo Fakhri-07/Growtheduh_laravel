@@ -23,7 +23,7 @@ class SiteController extends Controller
             'team' => $team,
             'services' => Service::query()->published()->get(),
             'articles' => Article::query()->live()->with('categories')->limit(4)->get(),
-            'testimonials' => Testimonial::query()->approved()->limit(6)->get(),
+            'testimonials' => Testimonial::query()->approved()->with('doctor')->limit(6)->get(),
             'stats' => Testimonial::stats(),
             'faqs' => Faq::query()->published()->get(),
         ]);
@@ -63,7 +63,11 @@ class SiteController extends Controller
     {
         abort_unless($member->is_published, 404);
 
-        return view('pages.member', ['member' => $member]);
+        return view('pages.member', [
+            'member' => $member,
+            // Only approved reviews about the psychologist linked to this profile.
+            'reviews' => Testimonial::query()->approved()->forTeamMember($member)->with('doctor')->limit(6)->get(),
+        ]);
     }
 
     public function articles(Request $request): View
@@ -106,9 +110,8 @@ class SiteController extends Controller
     public function reviews(): View
     {
         return view('pages.reviews', [
-            'testimonials' => Testimonial::query()->approved()->paginate(12, pageName: 'halaman'),
+            'testimonials' => Testimonial::query()->approved()->with('doctor')->paginate(12, pageName: 'halaman'),
             'stats' => Testimonial::stats(),
-            'serviceOptions' => Service::query()->published()->pluck('title'),
         ]);
     }
 

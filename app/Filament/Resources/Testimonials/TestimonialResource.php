@@ -69,6 +69,11 @@ class TestimonialResource extends Resource
                 Textarea::make('content')->label('Ulasan')->required()->rows(5)->columnSpanFull()
                     ->helperText('Hapus informasi pribadi/sensitif jika ada, atau tolak ulasan.'),
                 TextInput::make('service_category')->label('Layanan')->maxLength(120),
+                // Set by the system when a patient submits; shown read-only.
+                Select::make('doctor_id')->label('Psikolog yang diulas')->relationship('doctor', 'name')
+                    ->disabled()->dehydrated(false)->placeholder('—'),
+                Select::make('user_id')->label('Ditulis oleh (akun pasien)')->relationship('patient', 'name')
+                    ->disabled()->dehydrated(false)->placeholder('— (ulasan lama / anonim)'),
             ]),
             Section::make('Moderasi')->columns(2)->columnSpanFull()->schema([
                 Select::make('status')->label('Status')->required()->native(false)
@@ -82,10 +87,14 @@ class TestimonialResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with(['doctor', 'patient']))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('display_name')->label('Nama')->searchable()
                     ->description(fn (Testimonial $r) => $r->claims_client ? 'Mengaku pernah menggunakan layanan' : null),
+                TextColumn::make('doctor.name')->label('Psikolog')->placeholder('—')->searchable(),
+                TextColumn::make('patient.name')->label('Akun pasien')->placeholder('—')
+                    ->description(fn (Testimonial $r) => $r->patient?->email)->toggleable(),
                 TextColumn::make('rating')->label('Rating')->formatStateUsing(fn (int $state) => str_repeat('★', $state).str_repeat('☆', 5 - $state)),
                 TextColumn::make('content')->label('Ulasan')->limit(90)->wrap()->tooltip(fn (Testimonial $r) => $r->content),
                 TextColumn::make('status')->label('Status')->badge()
@@ -97,6 +106,7 @@ class TestimonialResource extends Resource
             ->filters([
                 SelectFilter::make('status')->label('Status')->default('pending')
                     ->options(['pending' => 'Menunggu', 'approved' => 'Disetujui', 'rejected' => 'Ditolak']),
+                SelectFilter::make('doctor_id')->label('Psikolog')->relationship('doctor', 'name'),
             ])
             ->recordActions([
                 Action::make('approve')->label('Setujui')->icon(Heroicon::OutlinedCheck)->color('success')

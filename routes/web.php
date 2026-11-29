@@ -6,7 +6,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Doctor\DashboardController as DoctorDashboardController;
 use App\Http\Controllers\Patient\DashboardController as PatientDashboardController;
-use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\Patient\ReviewController as PatientReviewController;
 use App\Http\Controllers\SiteController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,11 +26,6 @@ Route::controller(SiteController::class)->group(function () {
     Route::get('/sitemap.xml', 'sitemap')->name('sitemap');
     Route::get('/robots.txt', 'robots')->name('robots');
 });
-
-// Max 3 review submissions per 10 minutes per visitor (IP).
-Route::post('/ulasan', [ReviewController::class, 'store'])
-    ->middleware('throttle:3,10')
-    ->name('reviews.store');
 
 /*
  | Accounts. ONE login (/login) for patients, psychologists and admins; the
@@ -62,6 +57,11 @@ Route::middleware('auth')->group(function () {
         Route::redirect('/', '/pasien/dashboard')->name('index');
         Route::get('/dashboard', [PatientDashboardController::class, 'show'])->name('dashboard');
         Route::put('/profil', [PatientDashboardController::class, 'update'])->name('profile.update');
+
+        // Write a review about a verified psychologist + own review history.
+        // Max 5 submissions per 10 minutes per patient.
+        Route::get('/ulasan', [PatientReviewController::class, 'index'])->name('reviews.index');
+        Route::post('/ulasan', [PatientReviewController::class, 'store'])->middleware('throttle:5,10')->name('reviews.store');
     });
 
     Route::prefix('dokter')->name('doctor.')->middleware(['role:doctor', 'doctor.verified'])->group(function () {

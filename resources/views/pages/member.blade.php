@@ -62,6 +62,15 @@
                     @endforeach
                 </div>
             @endif
+            @if ($reviews->isNotEmpty())
+                <div id="ulasan" class="border-t border-line pt-10">
+                    <h2 class="heading-display text-2xl">Ulasan klien</h2>
+                    <p class="mt-2 text-sm text-muted">Ulasan yang sudah ditinjau tim GROWTHEDUH.</p>
+                    <div data-stagger class="mt-6 grid gap-5 sm:grid-cols-2">
+                        @foreach ($reviews as $t)<x-testimonial-card :testimonial="$t" />@endforeach
+                    </div>
+                </div>
+            @endif
             @if (! $member->biography && ! $member->short_bio && ! $sections)
                 <p class="text-muted">Informasi profil lengkap akan segera diperbarui.</p>
             @endif

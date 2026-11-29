@@ -43,7 +43,7 @@ Run the automated tests: `php artisan test`.
 | Artikel | Write articles (Markdown editor), draft / publish / schedule, image, categories, SEO |
 | Kategori artikel | Manage article categories |
 | FAQ | Questions & answers, drag-and-drop order |
-| Moderasi ulasan | Approve / reject / verify / delete reviews (new ones wait as "Menunggu") |
+| Moderasi ulasan | Approve / reject / verify / delete reviews (new ones wait as "Menunggu"); shows the psychologist and patient account, filter by psychologist |
 | Pengaturan situs | Brand, WhatsApp number, email, social links, address, hours, homepage text, vision, mission, footer |
 | Pengguna | Patients, psychologists and admins: create, edit, change role, activate/deactivate, approve or reject psychologists |
 
@@ -110,8 +110,11 @@ public/uploads/         Images uploaded in the admin (not in Git)
 
 ## Security & privacy
 
-- Reviews are always saved as **pending**; visitors cannot approve or verify them.
-- Spam protection: hidden honeypot field + max 3 reviews per 10 minutes per visitor.
+- Reviews are written by signed-in **patients** at `/pasien/ulasan` about an active, verified psychologist,
+  saved as **pending** and linked to the patient (`testimonials.user_id`) and psychologist (`doctor_id`).
+  The patient sees all their own reviews with status there; public pages (home, `/ulasan`, the
+  psychologist's `/tim/...` profile) show approved reviews only. Patients cannot approve or verify reviews.
+- Spam protection: hidden honeypot field, duplicate-submit check, max 5 reviews per 10 minutes per patient.
 - Only active users with `is_admin = 1` can open `/admin`.
 - Sign-up always creates a patient; `role`, `is_admin`, `is_active` and doctor verification are not
   mass assignable, so they cannot be set through any public form.

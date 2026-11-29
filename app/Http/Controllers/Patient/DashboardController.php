@@ -19,6 +19,8 @@ class DashboardController extends Controller
         return view('dashboard.patient', [
             'user' => $user,
             'profile' => $user->patientProfile ?? $user->patientProfile()->make(),
+            'reviewCount' => $user->reviews()->count(),
+            'latestReview' => $user->reviews()->with('doctor')->latest()->latest('id')->first(),
         ]);
     }
 
