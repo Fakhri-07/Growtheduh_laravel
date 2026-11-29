@@ -22,20 +22,6 @@ class DashboardController extends Controller
         return view('dashboard.doctor', ['user' => $user, 'profile' => $user->doctorProfile]);
     }
 
-    /** Shown to doctors whose account is not (yet) approved. */
-    public function pending(Request $request): View|RedirectResponse
-    {
-        $user = $request->user();
-        if ($user->isVerifiedDoctor()) {
-            return redirect()->route('doctor.dashboard');
-        }
-
-        return view('dashboard.doctor-pending', [
-            'user' => $user,
-            'profile' => $user->doctorProfile ?? $user->doctorProfile()->make(),
-        ]);
-    }
-
     public function update(Request $request): RedirectResponse
     {
         $user = $request->user();

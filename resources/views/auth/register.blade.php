@@ -1,5 +1,6 @@
 <x-auth-shell
     title="Daftar Akun Pasien"
+    badge="Akun Pasien"
     heading="Buat akun pasien"
     intro="Daftar gratis untuk menyimpan profil Anda di GROWTHEDUH. Data Anda hanya digunakan untuk keperluan layanan."
     :points="['Pendaftaran gratis dan cepat', 'Data kontak hanya terlihat oleh Anda dan admin', 'Tidak ada data diagnosis yang disimpan']">

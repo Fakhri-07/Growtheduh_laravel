@@ -51,17 +51,23 @@ Create more admins: `php artisan admin:create someone@example.com`.
 
 ## Accounts & roles
 
-One `users` table, three roles (`users.role`):
+One `users` table, three roles, and **one login page for everyone: `/login`**. The form has only
+email + password; the role is read from the database (`is_admin` first, then `users.role`) and decides
+where the user lands:
 
-| Role | Signs in at | Lands on | How the account is made |
-|---|---|---|---|
-| Admin | `/admin/login` (or `/login`) | `/admin` | `php artisan admin:create` or Admin → Pengguna |
-| Psychologist (`doctor`) | `/dokter/login` | `/dokter/dashboard` | Admin → Pengguna → New, role *Psikolog* (no public sign-up) |
-| Patient | `/login` | `/pasien/dashboard` | Public sign-up at `/register` (always role *patient*) |
+| Role | Lands on | How the account is made |
+|---|---|---|
+| Admin (`is_admin = 1`) | `/admin` | `php artisan admin:create` or Admin → Pengguna |
+| Psychologist (`doctor`) | `/dokter/dashboard` | Admin → Pengguna → New, role *Psikolog* (no public sign-up) |
+| Patient | `/pasien/dashboard` | Public sign-up at `/register` (always role *patient*) |
 
-- A psychologist can open the dashboard only when **active** and **verified** (Admin → Pengguna →
-  *Setujui*). Until then they see `/dokter/menunggu-verifikasi`.
-- Deactivated accounts cannot sign in and are signed out on their next page load.
+- Login checks happen **before** a session is created: wrong password, deactivated account,
+  psychologist not (yet) verified, or an account without a valid role are refused with a message.
+- A psychologist can sign in only when **active** and **verified** (Admin → Pengguna → *Setujui*).
+  Revoking approval or deactivating an account signs the user out on their next page load.
+- Admin panel: `/login` uses the same `web` guard as Filament, so admins arrive in `/admin` signed in.
+  Guests opening `/admin` are sent to `/login`; signing out of the panel returns to `/login`.
+  Filament's own `/admin/login` still works as a fallback. `/dokter/login` redirects to `/login`.
 - `users.is_admin` still controls the Filament panel and is kept in sync with `role`.
 - Profiles: `patient_profiles` (phone, birth date, city) and `doctor_profiles` (phone, specialization,
   STR/SIP, photo, verification, optional link to a public *Tim* profile). No health data.

@@ -33,14 +33,13 @@ Route::post('/ulasan', [ReviewController::class, 'store'])
     ->name('reviews.store');
 
 /*
- | Accounts. Admins keep using the Filament panel at /admin (its own login).
- | Patients register publicly; psychologist accounts are created by an admin.
+ | Accounts. ONE login (/login) for patients, psychologists and admins; the
+ | database role decides the dashboard. /admin/login (Filament) stays only as
+ | a fallback. Patients register publicly; psychologists are created by an admin.
  */
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1')->name('login.store');
-    Route::get('/dokter/login', [LoginController::class, 'createDoctor'])->name('doctor.login');
-    Route::post('/dokter/login', [LoginController::class, 'store'])->middleware('throttle:10,1')->name('doctor.login.store');
 
     Route::get('/register', [RegisterController::class, 'create'])->name('register');
     Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:5,10')->name('register.store');
@@ -50,6 +49,9 @@ Route::middleware('guest')->group(function () {
     Route::get('/reset-kata-sandi/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
     Route::post('/reset-kata-sandi', [PasswordResetController::class, 'update'])->middleware('throttle:10,10')->name('password.update');
 });
+
+// Old psychologist login address → the unified login.
+Route::redirect('/dokter/login', '/login', 301);
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
@@ -62,13 +64,9 @@ Route::middleware('auth')->group(function () {
         Route::put('/profil', [PatientDashboardController::class, 'update'])->name('profile.update');
     });
 
-    Route::prefix('dokter')->name('doctor.')->middleware('role:doctor')->group(function () {
-        Route::get('/menunggu-verifikasi', [DoctorDashboardController::class, 'pending'])->name('pending');
-
-        Route::middleware('doctor.verified')->group(function () {
-            Route::redirect('/', '/dokter/dashboard')->name('index');
-            Route::get('/dashboard', [DoctorDashboardController::class, 'show'])->name('dashboard');
-            Route::put('/profil', [DoctorDashboardController::class, 'update'])->name('profile.update');
-        });
+    Route::prefix('dokter')->name('doctor.')->middleware(['role:doctor', 'doctor.verified'])->group(function () {
+        Route::redirect('/', '/dokter/dashboard')->name('index');
+        Route::get('/dashboard', [DoctorDashboardController::class, 'show'])->name('dashboard');
+        Route::put('/profil', [DoctorDashboardController::class, 'update'])->name('profile.update');
     });
 });

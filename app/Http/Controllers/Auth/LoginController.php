@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,9 +15,13 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * Login for the public website. /login (patients) and /dokter/login
- * (psychologists) share this logic; the role stored on the account — never
- * the page used — decides which dashboard the user lands on.
+ * The single login for patients, psychologists and admins (/login).
+ *
+ * The form only carries email + password. After the password is checked,
+ * the account's role is read from the database (is_admin, then role) and
+ * the account is allowed in only when active — and, for psychologists,
+ * verified. The session is created on the "web" guard, the same guard the
+ * Filament panel uses, so admins land in /admin already signed in.
  */
 class LoginController extends Controller
 {
@@ -24,12 +29,7 @@ class LoginController extends Controller
 
     public function create(): View
     {
-        return view('auth.login', ['portal' => 'patient']);
-    }
-
-    public function createDoctor(): View
-    {
-        return view('auth.login', ['portal' => 'doctor']);
+        return view('auth.login');
     }
 
     public function store(Request $request): RedirectResponse
@@ -37,29 +37,35 @@ class LoginController extends Controller
         $credentials = $request->validate([
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
+        ], [
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
         $throttleKey = Str::transliterate(Str::lower($credentials['email']).'|'.$request->ip());
         $this->ensureIsNotRateLimited($request, $throttleKey);
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        $provider = Auth::guard('web')->getProvider();
+        /** @var User|null $user */
+        $user = $provider->retrieveByCredentials(['email' => $credentials['email']]);
+
+        if (! $user || ! $provider->validateCredentials($user, $credentials)) {
             RateLimiter::hit($throttleKey, 60);
+            event(new Failed('web', $user, $credentials));
 
             throw ValidationException::withMessages(['email' => 'Email atau kata sandi tidak sesuai.']);
         }
 
         RateLimiter::clear($throttleKey);
+        $provider->rehashPasswordIfRequired($user, $credentials);
 
-        /** @var User $user */
-        $user = Auth::user();
-        if (! $user->is_active) {
-            Auth::guard('web')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            throw ValidationException::withMessages(['email' => 'Akun Anda sedang dinonaktifkan. Silakan hubungi admin GROWTHEDUH.']);
+        // Role & status checks happen BEFORE a session exists.
+        if ($reason = $user->accessDenialReason()) {
+            throw ValidationException::withMessages(['email' => $reason]);
         }
 
+        Auth::guard('web')->login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
         return redirect()->to($this->intendedFor($request, $user));

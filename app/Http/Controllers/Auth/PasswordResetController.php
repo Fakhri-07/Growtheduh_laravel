@@ -56,10 +56,7 @@ class PasswordResetController extends Controller
                 ->withErrors(['email' => 'Tautan atur ulang kata sandi tidak valid atau sudah kedaluwarsa. Silakan minta tautan baru.']);
         }
 
-        $user = User::query()->where('email', $request->input('email'))->first();
-        $login = $user?->isDoctor() ? 'doctor.login' : ($user?->isAdmin() ? null : 'login');
-
-        return ($login ? redirect()->route($login) : redirect()->to('/admin/login'))
+        return redirect()->route('login')
             ->with('status', 'Kata sandi berhasil diubah. Silakan masuk dengan kata sandi baru.');
     }
 }

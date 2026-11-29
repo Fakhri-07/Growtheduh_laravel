@@ -19,11 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'doctor.verified' => EnsureDoctorIsVerified::class,
         ]);
 
-        // Guests hitting a protected page go to the login of that area
-        // (the Filament panel keeps its own /admin/login redirect).
-        $middleware->redirectGuestsTo(
-            fn (Request $request) => $request->is('dokter', 'dokter/*') ? route('doctor.login') : route('login'),
-        );
+        // Guests hitting any protected page go to the one unified login.
+        $middleware->redirectGuestsTo(fn () => route('login'));
         // Signed-in users opening login/register go to their own dashboard.
         $middleware->redirectUsersTo(fn (Request $request) => $request->user()->dashboardUrl());
     })

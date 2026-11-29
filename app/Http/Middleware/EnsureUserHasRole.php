@@ -3,15 +3,15 @@
 namespace App\Http\Middleware;
 
 use App\Enums\Role;
+use App\Support\SignOut;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Route guard: `role:patient`, `role:doctor` (comma-separate for several).
- * Must run after `auth`. Deactivated accounts are logged out immediately,
- * even mid-session; any other role gets 403.
+ * Must run after `auth`. Accounts deactivated (or left without a valid role)
+ * are signed out immediately, even mid-session; any other role gets 403.
  */
 class EnsureUserHasRole
 {
@@ -19,14 +19,8 @@ class EnsureUserHasRole
     {
         $user = $request->user();
 
-        if (! $user->is_active) {
-            $login = $user->isDoctor() ? 'doctor.login' : 'login';
-            Auth::guard('web')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            return redirect()->route($login)
-                ->withErrors(['email' => 'Akun Anda sedang dinonaktifkan. Silakan hubungi admin GROWTHEDUH.']);
+        if (! $user->is_active || ($user->role === null && ! $user->isAdmin())) {
+            return SignOut::withMessage($request, $user->accessDenialReason());
         }
 
         $allowed = array_map(fn (string $r) => Role::from($r), $roles);

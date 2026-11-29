@@ -134,7 +134,7 @@ class UserResource extends Resource
                             $component->state($status->value);
                         }
                     })
-                    ->helperText('Psikolog hanya dapat membuka dashboard jika statusnya "Terverifikasi" dan akunnya aktif.'),
+                    ->helperText('Psikolog hanya dapat masuk jika statusnya "Terverifikasi" dan akunnya aktif.'),
             ]),
         ]);
     }
@@ -148,11 +148,12 @@ class UserResource extends Resource
                 TextColumn::make('name')->label('Nama')->searchable()->sortable()->description(fn (User $r) => $r->email),
                 TextColumn::make('email')->label('Email')->searchable()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('role')->label('Peran')->badge()
-                    ->formatStateUsing(fn (Role $state) => $state->label())
-                    ->color(fn (Role $state) => match ($state) {
+                    ->getStateUsing(fn (User $r) => $r->role?->label() ?? 'Tidak valid')
+                    ->color(fn (User $r) => match ($r->role) {
                         Role::Admin => 'primary',
                         Role::Doctor => 'info',
                         Role::Patient => 'gray',
+                        default => 'danger',
                     }),
                 TextColumn::make('doctorProfile.verification_status')->label('Verifikasi')->badge()
                     ->formatStateUsing(fn (?VerificationStatus $state) => $state?->label())

@@ -10,6 +10,7 @@ use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\User;
 use Database\Seeders\ContentSeeder;
 use Filament\Actions\Testing\TestAction;
+use Filament\Auth\Pages\Login;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -36,6 +37,34 @@ class AdminUserManagementTest extends TestCase
         }
         $doctor = User::factory()->doctor()->create();
         $this->get('/admin/users/'.$doctor->id.'/edit')->assertOk();
+    }
+
+    public function test_filament_admin_login_still_works_as_fallback(): void
+    {
+        auth()->logout();
+        $admin = User::factory()->admin()->create(['email' => 'fallback@example.com', 'password' => 'Admin123!']);
+        User::factory()->patient()->create(['email' => 'pasien-fb@example.com', 'password' => 'Patient123!']);
+
+        $this->get('/admin/login')->assertOk();
+        Livewire::test(Login::class)
+            ->fillForm(['email' => 'fallback@example.com', 'password' => 'Admin123!'])
+            ->call('authenticate')
+            ->assertHasNoFormErrors();
+        $this->assertAuthenticatedAs($admin);
+
+        auth()->logout();
+        // Non-admins are still refused by the panel's own login.
+        Livewire::test(Login::class)
+            ->fillForm(['email' => 'pasien-fb@example.com', 'password' => 'Patient123!'])
+            ->call('authenticate')
+            ->assertHasFormErrors(['email']);
+        $this->assertGuest();
+    }
+
+    public function test_signing_out_of_the_panel_returns_to_unified_login(): void
+    {
+        $this->post(route('filament.admin.auth.logout'))->assertRedirect(route('login'));
+        $this->assertGuest();
     }
 
     public function test_admin_can_create_a_doctor_account(): void

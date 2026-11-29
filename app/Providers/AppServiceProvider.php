@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Http\Responses\FilamentLogoutResponse;
 use App\Models\SiteSetting;
+use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\View;
@@ -12,7 +14,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Signing out of the admin panel returns to the unified /login.
+        $this->app->bind(LogoutResponse::class, FilamentLogoutResponse::class);
     }
 
     public function boot(): void

@@ -10,6 +10,7 @@ use Database\Seeders\DummyUserSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -42,9 +43,12 @@ class AuthTest extends TestCase
 
     public function test_auth_pages_load_and_navbar_shows_guest_links(): void
     {
-        foreach (['/login', '/dokter/login', '/register', '/lupa-kata-sandi', '/reset-kata-sandi/abc?email=a@b.c'] as $url) {
+        foreach (['/login', '/register', '/lupa-kata-sandi', '/reset-kata-sandi/abc?email=a@b.c'] as $url) {
             $this->get($url)->assertOk();
         }
+        // One form, no role picker; the old psychologist login now points to it.
+        $this->get('/login')->assertDontSee('name="role"', false)->assertSee('Selamat Datang Kembali!');
+        $this->get('/dokter/login')->assertRedirect('/login')->assertStatus(301);
         $this->get('/')->assertSee(route('login'), false)->assertSee(route('register'), false);
     }
 
@@ -113,9 +117,42 @@ class AuthTest extends TestCase
 
         $this->post('/login', ['email' => $patient->email, 'password' => 'Patient123!'])->assertRedirect(route('patient.dashboard'));
         $this->post('/logout');
-        $this->post('/dokter/login', ['email' => $doctor->email, 'password' => 'Doctor123!'])->assertRedirect(route('doctor.dashboard'));
+        $this->post('/login', ['email' => $doctor->email, 'password' => 'Doctor123!'])->assertRedirect(route('doctor.dashboard'));
         $this->post('/logout');
         $this->post('/login', ['email' => $admin->email, 'password' => 'Admin123!'])->assertRedirect(url('/admin'));
+        $this->get('/admin')->assertOk(); // same "web" session works in Filament
+    }
+
+    public function test_role_sent_by_the_login_form_is_ignored(): void
+    {
+        $patient = User::factory()->patient()->create(['password' => 'Patient123!']);
+
+        $this->post('/login', ['email' => $patient->email, 'password' => 'Patient123!', 'role' => 'admin', 'is_admin' => '1'])
+            ->assertRedirect(route('patient.dashboard'));
+        $this->get('/admin')->assertForbidden();
+        $this->assertFalse($patient->fresh()->is_admin);
+    }
+
+    public function test_account_without_a_valid_role_is_refused(): void
+    {
+        $user = User::factory()->patient()->create(['password' => 'Benar12345']);
+        DB::table('users')->where('id', $user->id)->update(['role' => 'superuser']);
+
+        $this->post('/login', ['email' => $user->email, 'password' => 'Benar12345', 'remember' => '1'])
+            ->assertSessionHasErrors(['email' => 'Akun ini belum memiliki peran yang valid. Silakan hubungi admin GROWTHEDUH.']);
+        $this->assertGuest();
+        $this->assertSame('superuser', DB::table('users')->where('id', $user->id)->value('role'));
+    }
+
+    public function test_session_persists_across_requests(): void
+    {
+        $patient = User::factory()->patient()->create(['password' => 'Patient123!']);
+        $this->post('/login', ['email' => $patient->email, 'password' => 'Patient123!']);
+
+        $this->get('/pasien/dashboard')->assertOk();
+        $this->get('/')->assertOk()->assertSee($patient->name);
+        $this->get('/pasien/dashboard')->assertOk();
+        $this->assertAuthenticatedAs($patient);
     }
 
     public function test_invalid_credentials_show_an_error(): void
@@ -176,9 +213,9 @@ class AuthTest extends TestCase
     public function test_guests_are_redirected_to_the_right_login(): void
     {
         $this->get('/pasien/dashboard')->assertRedirect(route('login'));
-        $this->get('/dokter/dashboard')->assertRedirect(route('doctor.login'));
-        $this->get('/dokter/menunggu-verifikasi')->assertRedirect(route('doctor.login'));
-        $this->get('/admin')->assertRedirect('/admin/login');
+        $this->get('/dokter/dashboard')->assertRedirect(route('login'));
+        $this->get('/admin')->assertRedirect(route('login'));
+        $this->get('/admin/users')->assertRedirect(route('login'));
         $this->put('/akun/kata-sandi')->assertRedirect(route('login'));
     }
 
@@ -202,27 +239,32 @@ class AuthTest extends TestCase
         $this->actingAs($admin)->get('/dokter/dashboard')->assertForbidden();
     }
 
-    public function test_unverified_and_rejected_doctors_cannot_open_doctor_dashboard(): void
+    public function test_unverified_and_rejected_doctors_cannot_log_in(): void
     {
-        foreach ([VerificationStatus::Pending, VerificationStatus::Rejected] as $status) {
-            $doctor = User::factory()->doctor($status)->create(['password' => 'Doctor123!']);
+        $pending = User::factory()->doctor(VerificationStatus::Pending)->create(['password' => 'Doctor123!']);
+        $rejected = User::factory()->doctor(VerificationStatus::Rejected)->create(['password' => 'Doctor123!']);
 
-            $this->post('/dokter/login', ['email' => $doctor->email, 'password' => 'Doctor123!'])->assertRedirect(route('doctor.dashboard'));
-            $this->get('/dokter/dashboard')->assertRedirect(route('doctor.pending'));
-            $this->put('/dokter/profil', ['name' => 'X', 'email' => $doctor->email])->assertRedirect(route('doctor.pending'));
-            $this->get('/dokter/menunggu-verifikasi')->assertOk()->assertSee($status->label());
-            $this->post('/logout');
-        }
+        $this->post('/login', ['email' => $pending->email, 'password' => 'Doctor123!'])
+            ->assertSessionHasErrors(['email' => 'Akun psikolog Anda masih menunggu verifikasi admin GROWTHEDUH. Anda dapat masuk setelah akun diverifikasi.']);
+        $this->assertGuest();
+
+        $this->post('/login', ['email' => $rejected->email, 'password' => 'Doctor123!'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
     }
 
-    public function test_approval_by_admin_unlocks_the_doctor_dashboard(): void
+    public function test_approval_by_admin_lets_the_doctor_in_and_revoking_signs_them_out(): void
     {
-        $doctor = User::factory()->doctor(VerificationStatus::Pending)->create();
-        $this->actingAs($doctor)->get('/dokter/dashboard')->assertRedirect(route('doctor.pending'));
+        $doctor = User::factory()->doctor(VerificationStatus::Pending)->create(['password' => 'Doctor123!']);
+        $this->post('/login', ['email' => $doctor->email, 'password' => 'Doctor123!'])->assertSessionHasErrors('email');
 
         $doctor->doctorProfile->approve();
-        $this->actingAs($doctor->fresh())->get('/dokter/dashboard')->assertOk();
-        $this->actingAs($doctor->fresh())->get('/dokter/menunggu-verifikasi')->assertRedirect(route('doctor.dashboard'));
+        $this->post('/login', ['email' => $doctor->email, 'password' => 'Doctor123!'])->assertRedirect(route('doctor.dashboard'));
+        $this->get('/dokter/dashboard')->assertOk();
+
+        $doctor->doctorProfile->reject();
+        $this->get('/dokter/dashboard')->assertRedirect(route('login'))->assertSessionHasErrors('email');
+        $this->assertGuest();
     }
 
     public function test_deactivated_user_is_logged_out_on_next_request(): void
@@ -326,7 +368,7 @@ class AuthTest extends TestCase
         $this->get('/reset-kata-sandi/'.$token.'?email='.urlencode($doctor->email))->assertOk();
         $this->post('/reset-kata-sandi', [
             'token' => $token, 'email' => $doctor->email, 'password' => 'BaruSekali1', 'password_confirmation' => 'BaruSekali1',
-        ])->assertRedirect(route('doctor.login'));
+        ])->assertRedirect(route('login'));
         $this->assertTrue(Hash::check('BaruSekali1', $doctor->fresh()->password));
 
         $this->post('/reset-kata-sandi', [
@@ -371,7 +413,7 @@ class AuthTest extends TestCase
         $this->post('/login', ['email' => 'patient@growtheduh.test', 'password' => 'Patient123!'])->assertRedirect(route('patient.dashboard'));
         $this->get('/pasien/dashboard')->assertOk()->assertSee('Budi Santoso');
         $this->post('/logout');
-        $this->post('/dokter/login', ['email' => 'doctor@growtheduh.test', 'password' => 'Doctor123!'])->assertRedirect(route('doctor.dashboard'));
+        $this->post('/login', ['email' => 'doctor@growtheduh.test', 'password' => 'Doctor123!'])->assertRedirect(route('doctor.dashboard'));
         $this->get('/dokter/dashboard')->assertOk()->assertSee('Dr. Andi Pratama')->assertSee('Clinical Psychology');
         $this->post('/logout');
         $this->post('/login', ['email' => 'admin@growtheduh.test', 'password' => 'Admin123!'])->assertRedirect(url('/admin'));

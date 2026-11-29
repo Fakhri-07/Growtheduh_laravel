@@ -114,7 +114,7 @@ class SiteTest extends TestCase
 
     public function test_admin_panel_requires_admin_flag(): void
     {
-        $this->get('/admin')->assertRedirect('/admin/login');
+        $this->get('/admin')->assertRedirect('/login'); // unified login (was /admin/login)
 
         $member = User::factory()->create(['is_admin' => false]);
         $this->actingAs($member)->get('/admin')->assertForbidden();

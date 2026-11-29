@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\AsRole;
 use App\Enums\Role;
 use App\Enums\VerificationStatus;
 use Database\Factories\UserFactory;
@@ -46,7 +47,7 @@ class User extends Authenticatable implements FilamentUser
             'password' => 'hashed',
             'is_admin' => 'boolean',
             'is_active' => 'boolean',
-            'role' => Role::class,
+            'role' => AsRole::class,
         ];
     }
 
@@ -59,9 +60,13 @@ class User extends Authenticatable implements FilamentUser
             } elseif ($user->is_admin) {
                 // Legacy code paths that only set is_admin (admin:create, old seeds).
                 $user->role = Role::Admin;
-            } elseif ($user->role === null || $user->role === Role::Admin) {
+            } elseif ($user->role === Role::Admin) {
+                // is_admin was switched off → no longer an admin.
+                $user->role = Role::Patient;
+            } elseif (! $user->exists && $user->role === null) {
                 $user->role = Role::Patient;
             }
+            // An existing account with an unknown role is left as is; login refuses it.
         });
     }
 
@@ -103,13 +108,38 @@ class User extends Authenticatable implements FilamentUser
             && $this->doctorProfile?->verification_status === VerificationStatus::Approved;
     }
 
-    /** Where this account lands after logging in. */
+    /**
+     * Why this account may not sign in / stay signed in, or null when allowed.
+     * The role always comes from the database (is_admin first, then role) —
+     * never from anything the browser sends.
+     */
+    public function accessDenialReason(): ?string
+    {
+        if (! $this->is_active) {
+            return 'Akun Anda sedang dinonaktifkan. Silakan hubungi admin GROWTHEDUH.';
+        }
+        if ($this->isAdmin() || $this->isPatient()) {
+            return null;
+        }
+        if ($this->isDoctor()) {
+            return match ($this->doctorProfile?->verification_status) {
+                VerificationStatus::Approved => null,
+                VerificationStatus::Rejected => 'Akun psikolog Anda belum disetujui admin GROWTHEDUH. Silakan hubungi admin untuk informasi lebih lanjut.',
+                default => 'Akun psikolog Anda masih menunggu verifikasi admin GROWTHEDUH. Anda dapat masuk setelah akun diverifikasi.',
+            };
+        }
+
+        return 'Akun ini belum memiliki peran yang valid. Silakan hubungi admin GROWTHEDUH.';
+    }
+
+    /** Where this account lands after logging in (decided by its database role). */
     public function dashboardUrl(): string
     {
         return match (true) {
             $this->isAdmin() => url('/admin'),
             $this->isDoctor() => route('doctor.dashboard'),
-            default => route('patient.dashboard'),
+            $this->isPatient() => route('patient.dashboard'),
+            default => route('home'),
         };
     }
 

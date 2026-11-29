@@ -52,14 +52,11 @@
                 </form>
             </div>
         @else
-            <p class="text-sm text-muted">Masuk untuk mengelola profil Anda.</p>
+            <p class="text-sm text-muted">Pasien, psikolog, dan admin masuk melalui satu halaman.</p>
             <div class="mt-3 grid grid-cols-2 gap-2">
                 <a href="{{ route('login') }}" class="btn-outline"><x-ui-icon name="log-in" class="h-4 w-4" /> Masuk</a>
                 <a href="{{ route('register') }}" class="btn-primary"><x-ui-icon name="user-plus" class="h-4 w-4" /> Daftar</a>
             </div>
-            <a href="{{ route('doctor.login') }}" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-brand-dark hover:underline">
-                <x-ui-icon name="stethoscope" class="h-4 w-4" /> Masuk sebagai psikolog
-            </a>
         @endauth
     </div>
 @endif
