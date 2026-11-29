@@ -131,6 +131,49 @@ function initCopyButtons() {
     });
 }
 
+// Show / hide password fields (x-password-input).
+function initPasswordToggles() {
+    document.querySelectorAll('[data-password-toggle]').forEach((btn) => {
+        const input = document.getElementById(btn.getAttribute('aria-controls'));
+        if (!input) return;
+        btn.addEventListener('click', () => {
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', String(show));
+            btn.setAttribute('aria-label', show ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+            btn.querySelector('[data-eye-open]').hidden = show;
+            btn.querySelector('[data-eye-closed]').hidden = !show;
+        });
+    });
+}
+
+// Loading state on submit (forms with data-loading-form); prevents double submits.
+function initLoadingForms() {
+    document.querySelectorAll('form[data-loading-form]').forEach((form) => {
+        form.addEventListener('submit', () => {
+            const btn = form.querySelector('button[type="submit"][data-loading-text]');
+            if (!btn || btn.disabled) return;
+            // Defer so the browser submits before the button is disabled.
+            setTimeout(() => {
+                btn.disabled = true;
+                btn.setAttribute('aria-busy', 'true');
+                btn.querySelector('[data-spinner]')?.removeAttribute('hidden');
+                const label = btn.querySelector('[data-label]');
+                if (label) label.textContent = btn.dataset.loadingText;
+            }, 0);
+        });
+    });
+    // Restore buttons when the page comes back from the bfcache (browser Back).
+    window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        document.querySelectorAll('button[aria-busy="true"]').forEach((btn) => {
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            btn.querySelector('[data-spinner]')?.setAttribute('hidden', '');
+        });
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initMotion();
     initMobileMenu();
@@ -138,4 +181,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initRatingPicker();
     initCounters();
     initCopyButtons();
+    initPasswordToggles();
+    initLoadingForms();
 });

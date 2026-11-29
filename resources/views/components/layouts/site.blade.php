@@ -57,6 +57,8 @@
                         </a>
                     @endif
                     <x-wa-button :href="$waUrl" size="sm" class="shadow-soft" />
+                    <span aria-hidden="true" class="h-6 w-px bg-line"></span>
+                    <x-auth-nav variant="desktop" />
                 </div>
             </div>
 

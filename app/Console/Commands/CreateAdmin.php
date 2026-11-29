@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
@@ -30,10 +31,15 @@ class CreateAdmin extends Command
             return self::FAILURE;
         }
 
-        $user = User::query()->updateOrCreate(
-            ['email' => $email],
-            ['name' => $this->option('name'), 'password' => $password, 'is_admin' => true],
-        );
+        // role / is_admin / is_active are not mass assignable, so set them explicitly.
+        $user = User::query()->firstOrNew(['email' => $email]);
+        $user->forceFill([
+            'name' => $this->option('name'),
+            'password' => $password,
+            'role' => Role::Admin,
+            'is_admin' => true,
+            'is_active' => true,
+        ])->save();
 
         $this->info("Admin siap: {$user->email}. Masuk di ".url('/admin'));
 

@@ -1,0 +1,100 @@
+<x-layouts.site title="Dashboard Pasien" :noindex="true">
+    <x-dashboard-header eyebrow="Dashboard Pasien" :title="'Halo, '.$user->name.'!'"
+        description="Di sini Anda dapat melihat dan memperbarui data profil serta keamanan akun Anda." />
+
+    <section class="py-10 sm:py-14">
+        <div class="container-page space-y-6">
+            <x-flash />
+
+            <div class="grid gap-6 lg:grid-cols-3">
+                {{-- Summary column --}}
+                <div class="space-y-6">
+                    <section class="card p-6" aria-labelledby="judul-profil">
+                        <div class="flex items-center gap-4">
+                            <span aria-hidden="true" class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-soft font-display text-2xl text-brand-dark ring-1 ring-brand/15">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
+                            <div class="min-w-0">
+                                <h2 id="judul-profil" class="truncate text-lg font-semibold text-ink">{{ $user->name }}</h2>
+                                <p class="text-sm text-muted">Pasien GROWTHEDUH</p>
+                            </div>
+                        </div>
+                        <dl class="mt-4 divide-y divide-line border-t border-line">
+                            <x-info-row icon="mail" label="Email">{{ $user->email }}</x-info-row>
+                            <x-info-row icon="phone" label="Nomor HP">{{ $profile->phone ?: '—' }}</x-info-row>
+                            <x-info-row icon="calendar" label="Tanggal lahir">{{ $profile->birth_date?->translatedFormat('j F Y') ?? '—' }}</x-info-row>
+                            <x-info-row icon="map-pin" label="Kota">{{ $profile->city ?: '—' }}</x-info-row>
+                        </dl>
+                    </section>
+
+                    <section class="card p-6" aria-labelledby="judul-akun">
+                        <h2 id="judul-akun" class="text-lg font-semibold text-ink">Informasi akun</h2>
+                        <dl class="mt-2 divide-y divide-line">
+                            <x-info-row icon="shield-check" label="Jenis akun">Pasien</x-info-row>
+                            <x-info-row icon="circle-check" label="Status">
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand-dark">Aktif</span>
+                            </x-info-row>
+                            <x-info-row icon="clock" label="Terdaftar sejak">{{ $user->created_at?->translatedFormat('j F Y') }}</x-info-row>
+                        </dl>
+                    </section>
+
+                    @if ($settings->whatsappUrl())
+                        <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand via-brand to-brand-dark p-6 text-white shadow-lift">
+                            <div aria-hidden="true" class="absolute -top-10 -right-10 h-28 w-28 rounded-full bg-leaf/30 blur-2xl"></div>
+                            <h2 class="relative font-display text-lg">Butuh bantuan?</h2>
+                            <p class="relative mt-1.5 text-sm text-white/75">Untuk informasi layanan dan jadwal, hubungi admin GROWTHEDUH.</p>
+                            <x-wa-button :href="$settings->whatsappUrl()" label="Chat Admin" variant="light" size="sm" class="relative mt-4" />
+                        </section>
+                    @endif
+                </div>
+
+                {{-- Forms column --}}
+                <div class="space-y-6 lg:col-span-2">
+                    <section class="card p-6 sm:p-8" aria-labelledby="judul-edit">
+                        <div class="flex items-start gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand"><x-ui-icon name="user-round-pen" class="h-5 w-5" /></span>
+                            <div>
+                                <h2 id="judul-edit" class="text-lg font-semibold text-ink">Edit profil</h2>
+                                <p class="text-sm text-muted">Data ini hanya terlihat oleh Anda dan admin GROWTHEDUH.</p>
+                            </div>
+                        </div>
+
+                        @php $bag = 'updateProfile'; $e = $errors->getBag($bag); @endphp
+                        <form method="post" action="{{ route('patient.profile.update') }}" class="mt-6 space-y-5" data-loading-form novalidate>
+                            @csrf
+                            @method('put')
+                            <div class="grid gap-5 sm:grid-cols-2">
+                                <div class="sm:col-span-2">
+                                    <label for="name" class="label">Nama lengkap</label>
+                                    <input id="name" name="name" value="{{ old('name', $user->name) }}" required maxlength="120" autocomplete="name" class="input {{ $e->has('name') ? 'border-danger' : '' }}">
+                                    <x-field-error name="name" :bag="$bag" />
+                                </div>
+                                <div>
+                                    <label for="email" class="label">Email</label>
+                                    <input id="email" name="email" type="email" value="{{ old('email', $user->email) }}" required autocomplete="email" class="input {{ $e->has('email') ? 'border-danger' : '' }}">
+                                    <x-field-error name="email" :bag="$bag" />
+                                </div>
+                                <div>
+                                    <label for="phone" class="label">Nomor HP / WhatsApp</label>
+                                    <input id="phone" name="phone" type="tel" value="{{ old('phone', $profile->phone) }}" required inputmode="tel" autocomplete="tel" placeholder="081234567890" class="input {{ $e->has('phone') ? 'border-danger' : '' }}">
+                                    <x-field-error name="phone" :bag="$bag" />
+                                </div>
+                                <div>
+                                    <label for="birth_date" class="label">Tanggal lahir <span class="font-normal text-muted">(opsional)</span></label>
+                                    <input id="birth_date" name="birth_date" type="date" value="{{ old('birth_date', $profile->birth_date?->format('Y-m-d')) }}" max="{{ now()->subDay()->format('Y-m-d') }}" class="input {{ $e->has('birth_date') ? 'border-danger' : '' }}">
+                                    <x-field-error name="birth_date" :bag="$bag" />
+                                </div>
+                                <div>
+                                    <label for="city" class="label">Kota <span class="font-normal text-muted">(opsional)</span></label>
+                                    <input id="city" name="city" value="{{ old('city', $profile->city) }}" maxlength="100" autocomplete="address-level2" class="input {{ $e->has('city') ? 'border-danger' : '' }}">
+                                    <x-field-error name="city" :bag="$bag" />
+                                </div>
+                            </div>
+                            <x-submit-button loading="Menyimpan…">Simpan profil</x-submit-button>
+                        </form>
+                    </section>
+
+                    @include('dashboard.partials.password-form')
+                </div>
+            </div>
+        </div>
+    </section>
+</x-layouts.site>

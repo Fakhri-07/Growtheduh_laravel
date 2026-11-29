@@ -7,6 +7,14 @@
         </a>
         <div class="flex items-center gap-2">
             <div class="hidden md:block"><x-wa-button :href="$waUrl" size="sm" /></div>
+            @auth
+                <a href="{{ auth()->user()->dashboardUrl() }}" aria-label="Buka dashboard"
+                    class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-brand-soft text-brand-dark transition-colors hover:bg-white">
+                    <x-ui-icon name="layout-dashboard" class="h-5 w-5" />
+                </a>
+            @else
+                <a href="{{ route('login') }}" class="btn-outline px-4 py-2"><x-ui-icon name="log-in" class="h-4 w-4" /> Masuk</a>
+            @endauth
             <button type="button" data-menu-button aria-expanded="false" aria-controls="menu-mobile" aria-label="Buka menu"
                 class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-white text-ink transition-colors hover:bg-brand-soft">
                 <span data-icon-open><x-ui-icon name="menu" class="h-5 w-5" /></span>
@@ -29,7 +37,8 @@
                     </li>
                 @endforeach
             </ul>
-            <div class="mt-6 border-t border-line pt-6">
+            <div class="mt-6 space-y-4 border-t border-line pt-6">
+                <x-auth-nav variant="mobile" />
                 <x-wa-button :href="$waUrl" size="lg" :full="true" />
             </div>
         </nav>

@@ -45,13 +45,48 @@ Run the automated tests: `php artisan test`.
 | FAQ | Questions & answers, drag-and-drop order |
 | Moderasi ulasan | Approve / reject / verify / delete reviews (new ones wait as "Menunggu") |
 | Pengaturan situs | Brand, WhatsApp number, email, social links, address, hours, homepage text, vision, mission, footer |
+| Pengguna | Patients, psychologists and admins: create, edit, change role, activate/deactivate, approve or reject psychologists |
 
 Create more admins: `php artisan admin:create someone@example.com`.
+
+## Accounts & roles
+
+One `users` table, three roles (`users.role`):
+
+| Role | Signs in at | Lands on | How the account is made |
+|---|---|---|---|
+| Admin | `/admin/login` (or `/login`) | `/admin` | `php artisan admin:create` or Admin → Pengguna |
+| Psychologist (`doctor`) | `/dokter/login` | `/dokter/dashboard` | Admin → Pengguna → New, role *Psikolog* (no public sign-up) |
+| Patient | `/login` | `/pasien/dashboard` | Public sign-up at `/register` (always role *patient*) |
+
+- A psychologist can open the dashboard only when **active** and **verified** (Admin → Pengguna →
+  *Setujui*). Until then they see `/dokter/menunggu-verifikasi`.
+- Deactivated accounts cannot sign in and are signed out on their next page load.
+- `users.is_admin` still controls the Filament panel and is kept in sync with `role`.
+- Profiles: `patient_profiles` (phone, birth date, city) and `doctor_profiles` (phone, specialization,
+  STR/SIP, photo, verification, optional link to a public *Tim* profile). No health data.
+- Forgot password: `/lupa-kata-sandi`. Emails need working `MAIL_*` settings in `.env`; with
+  `MAIL_MAILER=log` (local) the reset link is written to `storage/logs/laravel.log`.
+
+### Test accounts (local development only)
+
+`php artisan db:seed --class=DummyUserSeeder` (also runs with `migrate --seed` when `APP_ENV=local`;
+refuses to run in production):
+
+| Role | Email | Password | Dashboard |
+|---|---|---|---|
+| Admin | admin@growtheduh.test | Admin123! | /admin |
+| Psychologist | doctor@growtheduh.test | Doctor123! | /dokter/dashboard |
+| Patient | patient@growtheduh.test | Patient123! | /pasien/dashboard |
+
+**Never create these accounts on the live website.**
 
 ## Where things are
 
 ```
-app/Http/Controllers/   SiteController (pages), ReviewController (review form)
+app/Http/Controllers/   SiteController (pages), ReviewController (review form), Auth/ (login, register,
+                        password reset), Patient/ + Doctor/ (dashboards), Account/ (change password)
+app/Http/Middleware/    EnsureUserHasRole (role:…), EnsureDoctorIsVerified
 app/Models/             SiteSetting, TeamMember, Service, Article, ArticleCategory, Testimonial, Faq
 app/Filament/           Admin panel screens
 app/Support/            WhatsApp links, icon registry (Nav), media helpers, brand copy
@@ -71,6 +106,10 @@ public/uploads/         Images uploaded in the admin (not in Git)
 
 - Reviews are always saved as **pending**; visitors cannot approve or verify them.
 - Spam protection: hidden honeypot field + max 3 reviews per 10 minutes per visitor.
-- Only users with `is_admin = 1` can open `/admin`.
+- Only active users with `is_admin = 1` can open `/admin`.
+- Sign-up always creates a patient; `role`, `is_admin`, `is_active` and doctor verification are not
+  mass assignable, so they cannot be set through any public form.
+- Login: 5 failed attempts per email + IP locks for 60 s; session is regenerated on login and
+  invalidated on logout.
 - Article Markdown is rendered without raw HTML (no script injection).
 - No booking, payment, diagnosis or counselling records are stored.

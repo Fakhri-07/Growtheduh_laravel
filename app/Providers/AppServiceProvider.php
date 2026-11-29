@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\SiteSetting;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -16,8 +18,23 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Brand, contact and page settings are available in every public view.
-        View::composer(['layouts.*', 'pages.*', 'components.*', 'errors.*'], function ($view) {
+        View::composer(['layouts.*', 'pages.*', 'components.*', 'errors.*', 'auth.*', 'dashboard.*'], function ($view) {
             $view->with('settings', SiteSetting::current());
+        });
+
+        // Password-reset email in Indonesian.
+        ResetPassword::toMailUsing(function (object $notifiable, string $token) {
+            $url = route('password.reset', ['token' => $token, 'email' => $notifiable->getEmailForPasswordReset()]);
+            $minutes = config('auth.passwords.'.config('auth.defaults.passwords').'.expire');
+
+            return (new MailMessage)
+                ->subject('Atur ulang kata sandi akun GROWTHEDUH')
+                ->greeting('Halo '.$notifiable->name.',')
+                ->line('Kami menerima permintaan untuk mengatur ulang kata sandi akun GROWTHEDUH Anda.')
+                ->action('Atur ulang kata sandi', $url)
+                ->line("Tautan ini berlaku selama {$minutes} menit.")
+                ->line('Jika Anda tidak meminta pengaturan ulang kata sandi, abaikan email ini. Kata sandi Anda tidak akan berubah.')
+                ->salutation('Salam hangat, Tim GROWTHEDUH');
         });
     }
 }

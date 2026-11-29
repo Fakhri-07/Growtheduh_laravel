@@ -72,7 +72,20 @@ The website's `index.php` detects this layout automatically.
    ```
    UPLOADS_ROOT=/home/cpaneluser/public_html/uploads
    ```
-4. **Save Changes**. Keep `APP_DEBUG=false`.
+   **Email (for "Lupa kata sandi")** — create a mailbox in cPanel → **Email Accounts**
+   (e.g. `noreply@domain-anda.com`), then set:
+   ```
+   MAIL_MAILER=smtp
+   MAIL_HOST=mail.domain-anda.com
+   MAIL_PORT=465
+   MAIL_SCHEME=smtps
+   MAIL_USERNAME=noreply@domain-anda.com
+   MAIL_PASSWORD=the-mailbox-password
+   MAIL_FROM_ADDRESS=noreply@domain-anda.com
+   MAIL_FROM_NAME="GROWTHEDUH"
+   ```
+4. **Save Changes**. Keep `APP_ENV=production` and `APP_DEBUG=false`
+   (the development test accounts are never created in production).
 
 ## Step 6 — Finish the setup in Terminal
 
