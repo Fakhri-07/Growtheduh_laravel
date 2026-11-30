@@ -77,6 +77,8 @@ class ArticleResource extends Resource
                     DateTimePicker::make('published_at')->label('Tanggal terbit')->seconds(false)
                         ->helperText('Kosongkan untuk memakai waktu saat diterbitkan. Tanggal di masa depan = terjadwal.'),
                     Toggle::make('is_featured')->label('Artikel pilihan'),
+                    Toggle::make('is_premium')->label('Khusus member Premium')
+                        ->helperText('Isi lengkap hanya untuk member Premium dengan manfaat "Materi edukasi eksklusif". Pengunjung lain melihat ringkasan.'),
                 ]),
                 Section::make('Kategori & penulis')->schema([
                     Select::make('categories')->label('Kategori')->relationship('categories', 'name')->multiple()->preload(),

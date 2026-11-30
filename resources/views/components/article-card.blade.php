@@ -18,6 +18,9 @@
             <time datetime="{{ $article->published_at?->toIso8601String() }}">{{ $article->published_at?->translatedFormat('j F Y') }}</time>
             <span class="inline-flex items-center gap-1"><x-ui-icon name="clock" class="h-3 w-3" /> {{ $article->readingMinutes() }} menit baca</span>
         </div>
+        @if ($article->is_premium)
+            <span class="mt-3 inline-flex items-center gap-1 rounded-full bg-sand-soft px-2 py-0.5 text-[11px] font-semibold text-[#8a6d1f]"><x-ui-icon name="crown" class="h-3 w-3" /> Premium</span>
+        @endif
         <h3 class="mt-3 font-display text-xl leading-snug font-medium text-ink">
             <a href="{{ route('articles.show', $article) }}" class="after:absolute after:inset-0 focus:outline-none">{{ $article->title }}</a>
         </h3>

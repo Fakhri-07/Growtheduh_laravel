@@ -107,6 +107,16 @@ php artisan optimize                    # speeds up the website
 (select the database → **Import** → choose the file → **Go**), then contact me —
 the APP_KEY and admin account still need to be created another way.
 
+### Scheduler (membership expiry & reminders)
+
+cPanel → **Cron Jobs** → add, every minute (`* * * * *`):
+
+```bash
+cd ~/growtheduh && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Premium access is always checked live; the cron only marks ended memberships and sends reminder emails.
+
 ## Step 7 — HTTPS and test
 
 1. cPanel → **SSL/TLS Status** → **Run AutoSSL** (free certificate). Wait a few minutes.

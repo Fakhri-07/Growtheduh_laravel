@@ -74,6 +74,29 @@ where the user lands:
 - Forgot password: `/lupa-kata-sandi`. Emails need working `MAIL_*` settings in `.env`; with
   `MAIL_MAILER=log` (local) the reset link is written to `storage/logs/laravel.log`.
 
+## Membership (Free / Premium) — no payments yet
+
+- Every patient is **Free** by default (no record needed). **Premium** exists only as a subscription
+  granted by an admin — by approving a patient's request or with *Berikan Premium*. Nothing is paid
+  online and no screen claims a payment; plan prices are display information.
+- Patient page: `/pasien/membership` (status, plans, Free vs Premium, request / cancel, history,
+  notifications). The patient dashboard shows the badge and dates.
+- Admin → **Membership**: *Pengajuan Premium* (approve / reject with reason), *Member Premium*
+  (history, filters, *Berikan Premium*, cancel), *Paket membership*, *Manfaat Premium*, *Log aktivitas*;
+  dashboard stats (no revenue figures).
+- Premium is checked live on every request (`App\Services\MembershipService`), so an ended period never
+  grants anything. Renewals before expiry start when the current period ends.
+- Benefits: Premium-only articles (toggle *Khusus member Premium* on an article) and service discounts
+  (configured per benefit, calculated server-side by `MembershipService::discountFor()`; not applied
+  anywhere yet because services have no online checkout). Priority booking / extra duration can be
+  configured but are marked "segera hadir" — there is no booking system yet.
+- Starting plans: `php artisan db:seed --class=MembershipPlanSeeder` (runs with `migrate --seed`; never
+  overwrites admin edits; prices start empty = "Hubungi admin").
+- Expiry + reminders (7 and 3 days, `MEMBERSHIP_REMINDER_DAYS`): `php artisan membership:process`,
+  scheduled hourly — needs the Laravel scheduler cron on the server (see DEPLOY-CPANEL.md).
+- Future payments: add a payment flow that calls `MembershipService::grant()` with a new
+  `ActivationType` (e.g. `payment`); requests, subscriptions, snapshots and logs stay as they are.
+
 ### Test accounts (local development only)
 
 `php artisan db:seed --class=DummyUserSeeder` (also runs with `migrate --seed` when `APP_ENV=local`;

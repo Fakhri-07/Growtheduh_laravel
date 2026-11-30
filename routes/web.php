@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Doctor\DashboardController as DoctorDashboardController;
 use App\Http\Controllers\Patient\DashboardController as PatientDashboardController;
+use App\Http\Controllers\Patient\MembershipController as PatientMembershipController;
 use App\Http\Controllers\Patient\ReviewController as PatientReviewController;
 use App\Http\Controllers\SiteController;
 use Illuminate\Support\Facades\Route;
@@ -62,6 +63,12 @@ Route::middleware('auth')->group(function () {
         // Max 5 submissions per 10 minutes per patient.
         Route::get('/ulasan', [PatientReviewController::class, 'index'])->name('reviews.index');
         Route::post('/ulasan', [PatientReviewController::class, 'store'])->middleware('throttle:5,10')->name('reviews.store');
+
+        // Membership: view + request Premium (activation is done by an admin; no payment).
+        Route::get('/membership', [PatientMembershipController::class, 'index'])->name('membership.index');
+        Route::post('/membership/pengajuan', [PatientMembershipController::class, 'store'])->middleware('throttle:10,10')->name('membership.request');
+        Route::post('/membership/pengajuan/{membershipRequest}/batal', [PatientMembershipController::class, 'cancel'])
+            ->whereNumber('membershipRequest')->middleware('throttle:10,10')->name('membership.cancel');
     });
 
     Route::prefix('dokter')->name('doctor.')->middleware(['role:doctor', 'doctor.verified'])->group(function () {

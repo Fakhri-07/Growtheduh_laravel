@@ -33,7 +33,7 @@ class AdminPanelProvider extends PanelProvider
             ->favicon(fn () => asset('favicon.png'))
             ->colors(['primary' => '#2f6b4f'])
             ->darkMode(false)
-            ->navigationGroups(['Konten', 'Ulasan', 'Pengaturan'])
+            ->navigationGroups(['Konten', 'Ulasan', 'Membership', 'Pengaturan'])
             ->navigationItems([
                 NavigationItem::make('Lihat website')
                     ->url(fn () => url('/'), shouldOpenInNewTab: true)

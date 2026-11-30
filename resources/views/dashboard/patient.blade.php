@@ -14,7 +14,7 @@
                             <span aria-hidden="true" class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-soft font-display text-2xl text-brand-dark ring-1 ring-brand/15">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
                             <div class="min-w-0">
                                 <h2 id="judul-profil" class="truncate text-lg font-semibold text-ink">{{ $user->name }}</h2>
-                                <p class="text-sm text-muted">Pasien GROWTHEDUH</p>
+                                <x-membership-badge :level="$membershipLevel" class="mt-1" />
                             </div>
                         </div>
                         <dl class="mt-4 divide-y divide-line border-t border-line">
@@ -23,6 +23,26 @@
                             <x-info-row icon="calendar" label="Tanggal lahir">{{ $profile->birth_date?->translatedFormat('j F Y') ?? '—' }}</x-info-row>
                             <x-info-row icon="map-pin" label="Kota">{{ $profile->city ?: '—' }}</x-info-row>
                         </dl>
+                    </section>
+
+                    <section class="card p-6 {{ $subscription ? 'ring-1 ring-bud/40' : '' }}" aria-labelledby="judul-membership">
+                        <div class="flex items-center justify-between gap-3">
+                            <h2 id="judul-membership" class="text-lg font-semibold text-ink">Membership</h2>
+                            <x-membership-badge :level="$membershipLevel" />
+                        </div>
+                        <dl class="mt-2 divide-y divide-line">
+                            <x-info-row icon="crown" label="Level">{{ $membershipLevel->label() }}</x-info-row>
+                            @if ($subscription)
+                                <x-info-row icon="badge-check" label="Paket">{{ $subscription->planName() }}</x-info-row>
+                                <x-info-row icon="calendar" label="Mulai">{{ $subscription->starts_at->translatedFormat('j F Y') }}</x-info-row>
+                                <x-info-row icon="clock" label="Berakhir">{{ $subscription->ends_at->translatedFormat('j F Y') }}</x-info-row>
+                            @else
+                                <x-info-row icon="circle-check" label="Status">Aktif — fitur dasar pasien</x-info-row>
+                            @endif
+                        </dl>
+                        <a href="{{ route('patient.membership.index') }}" class="{{ $subscription ? 'btn-outline' : 'btn-primary' }} mt-4 w-full">
+                            <x-ui-icon name="crown" class="h-4 w-4" /> {{ $subscription ? 'Kelola membership' : 'Upgrade ke Premium' }}
+                        </a>
                     </section>
 
                     <section class="card p-6" aria-labelledby="judul-akun">

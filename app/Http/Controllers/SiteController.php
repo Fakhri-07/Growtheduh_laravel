@@ -8,6 +8,7 @@ use App\Models\Faq;
 use App\Models\Service;
 use App\Models\TeamMember;
 use App\Models\Testimonial;
+use App\Services\MembershipService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -104,7 +105,10 @@ class SiteController extends Controller
             ->when($categoryIds->isNotEmpty(), fn ($q) => $q->whereHas('categories', fn ($c) => $c->whereIn('article_categories.id', $categoryIds)))
             ->limit(3)->get();
 
-        return view('pages.article', compact('article', 'related'));
+        // Premium-only articles: the full text is rendered only for entitled members.
+        $locked = ! app(MembershipService::class)->canReadArticle(auth()->user(), $article);
+
+        return view('pages.article', compact('article', 'related', 'locked'));
     }
 
     public function reviews(): View

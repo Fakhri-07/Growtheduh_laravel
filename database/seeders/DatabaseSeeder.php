@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call(ContentSeeder::class);
+        $this->call(MembershipPlanSeeder::class);
 
         // Optional first admin from .env (ADMIN_EMAIL / ADMIN_PASSWORD).
         // Remove ADMIN_PASSWORD from .env after the first deploy.

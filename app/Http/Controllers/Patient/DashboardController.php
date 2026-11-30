@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Patient;
 
 use App\Http\Controllers\Controller;
+use App\Services\MembershipService;
 use App\Support\AccountRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,13 +13,15 @@ use Illuminate\View\View;
 /** Patient area: dashboard and own-profile editing. */
 class DashboardController extends Controller
 {
-    public function show(Request $request): View
+    public function show(Request $request, MembershipService $memberships): View
     {
         $user = $request->user();
 
         return view('dashboard.patient', [
             'user' => $user,
             'profile' => $user->patientProfile ?? $user->patientProfile()->make(),
+            'membershipLevel' => $memberships->level($user),
+            'subscription' => $memberships->currentSubscription($user),
             'reviewCount' => $user->reviews()->count(),
             'latestReview' => $user->reviews()->with('doctor')->latest()->latest('id')->first(),
         ]);

@@ -21,7 +21,7 @@ class Article extends Model
 
     protected function casts(): array
     {
-        return ['is_featured' => 'boolean', 'published_at' => 'datetime'];
+        return ['is_featured' => 'boolean', 'is_premium' => 'boolean', 'published_at' => 'datetime'];
     }
 
     protected static function booted(): void

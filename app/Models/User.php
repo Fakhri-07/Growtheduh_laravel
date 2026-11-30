@@ -82,6 +82,17 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasOne(DoctorProfile::class);
     }
 
+    /** Premium periods of this patient (full history, newest last). */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    public function membershipRequests(): HasMany
+    {
+        return $this->hasMany(MembershipRequest::class);
+    }
+
     /** Reviews this patient wrote. */
     public function reviews(): HasMany
     {

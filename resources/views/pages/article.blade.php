@@ -43,7 +43,29 @@
         @endif
 
         <div class="container-page max-w-3xl py-12">
-            <div class="prose-growth">{!! $article->contentHtml() !!}</div>
+            @if ($locked)
+                {{-- Premium-only: the full text is never sent to non-entitled visitors. --}}
+                @if ($article->excerpt)
+                    <p class="text-lg leading-relaxed text-ink/80">{{ $article->excerpt }}</p>
+                @endif
+                <div class="mt-8 rounded-3xl border border-bud/30 bg-gradient-to-br from-[#fff8ec] to-white p-8 text-center">
+                    <x-membership-badge :level="\App\Enums\Membership\MembershipLevel::Premium" />
+                    <p class="heading-display mt-4 text-2xl">Artikel khusus member Premium</p>
+                    <p class="mx-auto mt-2 max-w-md text-sm text-muted">Materi edukasi eksklusif ini dapat dibaca lengkap oleh member Premium GROWTHEDUH.</p>
+                    <div class="mt-6 flex flex-wrap justify-center gap-3">
+                        @auth
+                            @if (auth()->user()->isPatient())
+                                <a href="{{ route('patient.membership.index') }}" class="btn-primary"><x-ui-icon name="crown" class="h-4 w-4" /> Lihat membership Premium</a>
+                            @endif
+                        @else
+                            <a href="{{ route('login') }}" class="btn-primary"><x-ui-icon name="log-in" class="h-4 w-4" /> Masuk</a>
+                            <a href="{{ route('register') }}" class="btn-outline">Daftar sebagai pasien</a>
+                        @endauth
+                    </div>
+                </div>
+            @else
+                <div class="prose-growth">{!! $article->contentHtml() !!}</div>
+            @endif
 
             <div class="mt-12 space-y-6 border-t border-line pt-8">
                 <div class="flex flex-wrap items-center gap-2">
