@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(ContentSeeder::class);
         $this->call(MembershipPlanSeeder::class);
+        $this->call(CounselingSeeder::class);
 
         // Optional first admin from .env (ADMIN_EMAIL / ADMIN_PASSWORD).
         // Remove ADMIN_PASSWORD from .env after the first deploy.

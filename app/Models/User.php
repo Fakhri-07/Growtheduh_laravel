@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -86,6 +87,34 @@ class User extends Authenticatable implements FilamentUser
     public function subscriptions(): HasMany
     {
         return $this->hasMany(Subscription::class);
+    }
+
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(Transaction::class);
+    }
+
+    /** Bookings made by this patient. */
+    public function counselingBookings(): HasMany
+    {
+        return $this->hasMany(CounselingBooking::class);
+    }
+
+    /** Bookings assigned to this psychologist. */
+    public function doctorBookings(): HasMany
+    {
+        return $this->hasMany(CounselingBooking::class, 'doctor_id');
+    }
+
+    public function earnings(): HasMany
+    {
+        return $this->hasMany(DoctorEarning::class, 'doctor_id');
+    }
+
+    /** Services this psychologist is assigned to. */
+    public function services(): BelongsToMany
+    {
+        return $this->belongsToMany(Service::class, 'doctor_service', 'user_id', 'service_id');
     }
 
     public function membershipRequests(): HasMany

@@ -8,6 +8,7 @@ use App\Models\SiteSetting;
 use App\Support\WhatsApp;
 use BackedEnum;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
@@ -55,8 +56,20 @@ class SiteSettingResource extends Resource
                     ->disk('uploads')->directory('branding')->visibility('public')->maxSize(4096)->preventFilePathTampering()
                     ->helperText('Kosongkan untuk memakai logo resmi bawaan. Disarankan PNG transparan.')->columnSpanFull(),
             ]),
+            Section::make('Konseling, membership & pembayaran')
+                ->description('Nilai bawaan untuk layanan/paket BARU. Harga yang sudah ada diubah di Layanan dan Paket membership. Pembayaran masih SIMULASI.')
+                ->columns(3)->columnSpanFull()->schema([
+                    Select::make('consultation_contact_method')->label('Metode kontak konsultasi')->native(false)->required()
+                        ->options(['whatsapp' => 'WhatsApp (nomor admin di bawah)', 'meeting_link' => 'Tautan Zoom / Google Meet + WhatsApp'])
+                        ->helperText('WhatsApp tetap menjadi kontak utama.'),
+                    TextInput::make('default_session_price')->label('Harga sesi bawaan (Rp)')->numeric()->minValue(0)->required(),
+                    TextInput::make('booking_payment_window_minutes')->label('Batas waktu bayar booking (menit)')->numeric()->integer()->minValue(5)->maxValue(1440)->required(),
+                    TextInput::make('default_membership_price')->label('Harga membership bawaan (Rp)')->numeric()->minValue(0)->required(),
+                    TextInput::make('default_membership_tax_rate')->label('PPN membership bawaan (%)')->numeric()->minValue(0)->maxValue(100)->required(),
+                    TextInput::make('default_membership_duration_days')->label('Durasi membership bawaan (hari)')->numeric()->integer()->minValue(1)->maxValue(3650)->required(),
+                ]),
             Section::make('Kontak & media sosial')
-                ->description('Nomor WhatsApp dipakai oleh semua tombol WhatsApp di website.')
+                ->description('Nomor WhatsApp dipakai oleh semua tombol WhatsApp di website, termasuk koordinasi konseling setelah pembayaran.')
                 ->columns(2)->columnSpanFull()->schema([
                     TextInput::make('whatsapp_number')->label('Nomor WhatsApp admin')->maxLength(20)->placeholder('0895xxxxxxxx')
                         ->rule(fn () => function (string $attribute, $value, \Closure $fail) {

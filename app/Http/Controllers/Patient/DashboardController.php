@@ -22,6 +22,8 @@ class DashboardController extends Controller
             'profile' => $user->patientProfile ?? $user->patientProfile()->make(),
             'membershipLevel' => $memberships->level($user),
             'subscription' => $memberships->currentSubscription($user),
+            'nextBooking' => $user->counselingBookings()->where('status', 'confirmed')->where('scheduled_at', '>=', now())->orderBy('scheduled_at')->first(),
+            'transactionCount' => $user->transactions()->count(),
             'reviewCount' => $user->reviews()->count(),
             'latestReview' => $user->reviews()->with('doctor')->latest()->latest('id')->first(),
         ]);

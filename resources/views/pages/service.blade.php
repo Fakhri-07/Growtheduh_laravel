@@ -14,7 +14,15 @@
                     <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-soft text-brand"><x-ui-icon :name="$service->icon ?: 'leaf'" class="h-[26px] w-[26px]" /></div>
                     <h1 class="heading-display mt-6 text-4xl leading-tight sm:text-5xl">{{ $service->title }}</h1>
                     <p class="mt-5 text-lg leading-relaxed text-muted">{{ $service->summary }}</p>
-                    <div class="mt-8"><x-wa-button :href="$waUrl" label="Tanya layanan ini via WhatsApp" size="lg" /></div>
+                    <div class="mt-8 flex flex-wrap gap-3">
+                        @if ($service->isBookable())
+                            {{-- Guests are sent to /login and come back here after signing in. --}}
+                            <a href="{{ route('patient.counseling.create', ['layanan' => $service->slug]) }}" class="btn-primary px-6 py-3.5 text-base">
+                                <x-ui-icon name="calendar-clock" class="h-5 w-5" /> Pesan sesi · {{ $service->sessionPriceLabel() }}
+                            </a>
+                        @endif
+                        <x-wa-button :href="$waUrl" label="Tanya layanan ini via WhatsApp" size="lg" :variant="$service->isBookable() ? 'outline' : 'primary'" />
+                    </div>
                 </div>
                 @if ($service->imageUrl())
                     <img src="{{ $service->imageUrl() }}" alt="Ilustrasi {{ $service->title }}" class="aspect-[4/3] w-full rounded-3xl object-cover lg:col-span-5">

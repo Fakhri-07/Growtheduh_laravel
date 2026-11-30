@@ -45,6 +45,24 @@
                         </a>
                     </section>
 
+                    <section class="card p-6" aria-labelledby="judul-konseling">
+                        <h2 id="judul-konseling" class="text-lg font-semibold text-ink">Konseling</h2>
+                        @if ($nextBooking)
+                            <a href="{{ route('patient.counseling.show', $nextBooking) }}" class="mt-3 block rounded-xl bg-brand-soft p-4 transition hover:bg-brand-soft/70">
+                                <p class="text-xs font-semibold tracking-wide text-brand-dark uppercase">Sesi berikutnya</p>
+                                <p class="mt-1 text-sm font-medium text-ink">{{ $nextBooking->serviceName() }} · {{ $nextBooking->doctorName() }}</p>
+                                <p class="text-xs text-muted">{{ $nextBooking->scheduleLabel() }}</p>
+                            </a>
+                        @else
+                            <p class="mt-2 text-sm text-muted">Belum ada sesi terjadwal.</p>
+                        @endif
+                        <div class="mt-4 grid gap-2">
+                            <a href="{{ route('patient.counseling.create') }}" class="btn-primary w-full"><x-ui-icon name="calendar-clock" class="h-4 w-4" /> Pesan sesi konseling</a>
+                            <a href="{{ route('patient.counseling.index') }}" class="btn-outline w-full">Booking saya</a>
+                            <a href="{{ route('patient.transactions.index') }}" class="btn-ghost w-full"><x-ui-icon name="receipt" class="h-4 w-4" /> Transaksi ({{ $transactionCount }})</a>
+                        </div>
+                    </section>
+
                     <section class="card p-6" aria-labelledby="judul-akun">
                         <h2 id="judul-akun" class="text-lg font-semibold text-ink">Informasi akun</h2>
                         <dl class="mt-2 divide-y divide-line">

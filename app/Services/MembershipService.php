@@ -13,6 +13,7 @@ use App\Models\MembershipBenefit;
 use App\Models\MembershipPlan;
 use App\Models\MembershipRequest;
 use App\Models\Subscription;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Notifications\MembershipNotification;
 use Carbon\CarbonInterface;
@@ -231,6 +232,9 @@ class MembershipService
     {
         $this->ensureAdmin($admin);
         $this->ensurePatient($patient);
+        if (! $type->isGrant()) {
+            throw new MembershipException('Pemberian admin tidak boleh dicatat sebagai pembelian.');
+        }
         if (trim($reason) === '') {
             throw new MembershipException('Alasan pemberian membership wajib diisi.');
         }
@@ -245,6 +249,55 @@ class MembershipService
             "Admin GROWTHEDUH memberikan {$subscription->planName()} untuk Anda, berlaku {$this->period($subscription)}.");
 
         return $subscription;
+    }
+
+    /**
+     * Premium bought by the patient (paid transaction — SIMULATED in this
+     * phase). Must run inside the caller's DB transaction (PaymentService),
+     * which has already locked the transaction row. No admin involved.
+     */
+    public function activatePurchase(Transaction $transaction): Subscription
+    {
+        $patient = User::query()->whereKey($transaction->user_id)->lockForUpdate()->firstOrFail();
+        $plan = MembershipPlan::query()->whereKey($transaction->membership_plan_id)->first();
+        if (! $plan) {
+            throw new MembershipException('Paket membership pada transaksi ini sudah tidak ada.');
+        }
+
+        [$subscription, $renewal] = $this->createSubscription($patient, $plan, null, ActivationType::Purchase,
+            'Pembelian '.$transaction->reference.' (simulasi pembayaran)', durationDays: (int) ($transaction->item_snapshot['duration_days'] ?? $plan->duration_days));
+        // Price snapshot = what the patient was charged, not the current plan price.
+        $subscription->forceFill(['amount' => $transaction->total, 'plan_snapshot' => $transaction->item_snapshot])->save();
+
+        DB::afterCommit(fn () => $this->notify($patient, $renewal ? 'renewed' : 'activated',
+            $renewal ? 'Membership Premium diperpanjang' : 'Membership Premium aktif',
+            "{$subscription->planName()} aktif {$this->period($subscription)} (transaksi {$transaction->reference}, simulasi pembayaran)."));
+
+        return $subscription;
+    }
+
+    /** Admin changes when a Premium period ends (audited). */
+    public function adjustEndDate(Subscription $subscription, User $admin, CarbonInterface $endsAt, string $reason): void
+    {
+        $this->ensureAdmin($admin);
+        if (trim($reason) === '') {
+            throw new MembershipException('Alasan perubahan wajib diisi.');
+        }
+
+        DB::transaction(function () use ($subscription, $admin, $endsAt, $reason) {
+            $subscription = Subscription::query()->whereKey($subscription->id)->lockForUpdate()->firstOrFail();
+            if ($subscription->status !== SubscriptionStatus::Active) {
+                throw new MembershipException('Hanya membership aktif yang dapat diubah.');
+            }
+            if (Carbon::instance($endsAt)->lte($subscription->starts_at)) {
+                throw new MembershipException('Tanggal berakhir harus setelah tanggal mulai.');
+            }
+            $previous = $subscription->ends_at->toDateTimeString();
+            $subscription->forceFill(['ends_at' => $endsAt, 'reminders_sent' => null])->save();
+            $this->log($subscription->patient, 'subscription_end_adjusted',
+                "Tanggal berakhir {$subscription->planName()} diubah dari {$previous} ke {$subscription->ends_at->toDateTimeString()}: ".trim($reason),
+                admin: $admin, subscription: $subscription, previous: ['ends_at' => $previous], new: ['ends_at' => $subscription->ends_at->toDateTimeString()]);
+        });
     }
 
     /** Ends a Premium period early (kept in history). */
@@ -320,7 +373,7 @@ class MembershipService
     // ----------------------------------------------------------------- internal
 
     /** @return array{0: Subscription, 1: bool} subscription and whether it extends a valid period */
-    private function createSubscription(User $patient, MembershipPlan $plan, User $admin, ActivationType $type, string $reason,
+    private function createSubscription(User $patient, MembershipPlan $plan, ?User $admin, ActivationType $type, string $reason,
         ?CarbonInterface $startsAt = null, ?CarbonInterface $endsAt = null, ?int $durationDays = null, ?string $notes = null,
         ?MembershipRequest $request = null): array
     {
@@ -354,7 +407,7 @@ class MembershipService
             'amount' => $plan->price,
             'plan_snapshot' => $plan->snapshot(),
             'activation_type' => $type,
-            'activated_by' => $admin->id,
+            'activated_by' => $admin?->id,
             'activation_reason' => $reason,
             'notes' => $notes,
         ])->save();

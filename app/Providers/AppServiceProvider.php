@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Http\Responses\FilamentLogoutResponse;
 use App\Models\SiteSetting;
+use App\Services\Payments\PaymentGateway;
+use App\Services\Payments\SimulatedPaymentGateway;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -16,6 +18,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Signing out of the admin panel returns to the unified /login.
         $this->app->bind(LogoutResponse::class, FilamentLogoutResponse::class);
+
+        // DEVELOPMENT: payments are simulated. Bind a real gateway here in a future phase.
+        $this->app->bind(PaymentGateway::class, SimulatedPaymentGateway::class);
     }
 
     public function boot(): void

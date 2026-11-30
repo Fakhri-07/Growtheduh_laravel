@@ -38,7 +38,7 @@ class ListSubscriptions extends ListRecords
                     Select::make('membership_plan_id')->label('Paket')->required()->native(false)
                         ->options(fn () => MembershipPlan::query()->orderBy('sort_order')->get()
                             ->mapWithKeys(fn (MembershipPlan $p) => [$p->id => $p->name.' ('.$p->duration_days.' hari)'.($p->is_active ? '' : ' — nonaktif')])),
-                    Select::make('activation_type')->label('Jenis pemberian')->options(ActivationType::options())
+                    Select::make('activation_type')->label('Jenis pemberian')->options(ActivationType::grantOptions())
                         ->default(ActivationType::AdminGrant->value)->required()->native(false),
                     DateTimePicker::make('starts_at')->label('Mulai')->seconds(false)->default(now())->required()
                         ->helperText('Jika pasien masih Premium, periode baru otomatis dimulai setelah periode aktif berakhir.'),

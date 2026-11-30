@@ -1,17 +1,12 @@
 @php
     use App\Enums\Membership\MembershipLevel;
-    use App\Enums\Membership\RequestStatus;
+    use App\Enums\Membership\SubscriptionStatus;
     $isPremium = $level === MembershipLevel::Premium;
-    $statusStyles = [
-        'warning' => 'bg-sand-soft text-[#8a6d1f] ring-sand/60',
-        'success' => 'bg-brand-soft text-brand-dark ring-brand/15',
-        'danger' => 'bg-red-50 text-danger ring-danger/15',
-        'gray' => 'bg-canvas text-muted ring-line',
-    ];
+    $expired = ! $isPremium && $hasHistory;
 @endphp
 <x-layouts.site title="Membership" :noindex="true">
     <x-dashboard-header eyebrow="Dashboard Pasien" title="Membership"
-        description="Lihat status membership Anda, bandingkan manfaat Free dan Premium, dan ajukan Premium." />
+        description="Status membership Anda, manfaat Free dan Premium, serta pembelian Premium." />
 
     <section class="py-10 sm:py-14">
         <div class="container-page space-y-8">
@@ -28,9 +23,17 @@
             <section class="card overflow-hidden" aria-labelledby="judul-status">
                 <div class="flex flex-col gap-6 p-6 sm:p-8 md:flex-row md:items-center md:justify-between {{ $isPremium ? 'bg-gradient-to-r from-[#fff8ec] to-white' : '' }}">
                     <div>
-                        <x-membership-badge :level="$level" />
+                        <div class="flex flex-wrap items-center gap-2">
+                            <x-membership-badge :level="$level" />
+                            @if ($expired)
+                                <x-status-pill color="danger" label="Membership berakhir" />
+                            @endif
+                        </div>
                         <h2 id="judul-status" class="heading-display mt-4 text-2xl sm:text-3xl">
-                            {{ $isPremium ? $current->planName() : 'Anda adalah Free Member' }}
+                            @if ($isPremium) {{ $current->planName() }}
+                            @elseif ($expired) Membership Premium Anda telah berakhir
+                            @else Anda adalah Free Member
+                            @endif
                         </h2>
                         @if ($isPremium)
                             <p class="mt-2 text-muted">
@@ -41,13 +44,15 @@
                             @if ($validUntil && $validUntil->gt($current->ends_at))
                                 <p class="mt-1 text-sm text-brand-dark">Sudah diperpanjang hingga {{ $validUntil->translatedFormat('j F Y') }}.</p>
                             @endif
+                        @elseif ($expired)
+                            <p class="mt-2 max-w-xl text-muted">Akun Anda kembali menjadi Free Member. Riwayat membership tetap tersimpan. Perpanjang untuk mendapatkan manfaat Premium lagi.</p>
                         @else
-                            <p class="mt-2 max-w-xl text-muted">Semua fitur dasar akun pasien sudah dapat Anda gunakan. Ajukan Premium untuk mendapatkan manfaat tambahan.</p>
+                            <p class="mt-2 max-w-xl text-muted">Semua fitur dasar akun pasien sudah dapat Anda gunakan. Berlangganan Premium untuk manfaat tambahan.</p>
                         @endif
                     </div>
-                    @if ($plans->isNotEmpty())
+                    @if ($plans->contains(fn ($p) => $p->isPurchasable()))
                         <a href="#paket" class="btn-primary shrink-0">
-                            <x-ui-icon name="crown" class="h-4 w-4" /> {{ $isPremium ? 'Ajukan perpanjangan' : 'Upgrade ke Premium' }}
+                            <x-ui-icon name="crown" class="h-4 w-4" /> {{ $isPremium || $expired ? 'Perpanjang membership' : 'Upgrade ke Premium' }}
                         </a>
                     @endif
                 </div>
@@ -63,15 +68,15 @@
                 @endif
             </section>
 
-            {{-- Plans + comparison --}}
+            {{-- Plans --}}
             <section id="paket" class="space-y-5" aria-labelledby="judul-paket">
                 <div>
                     <h2 id="judul-paket" class="text-lg font-semibold text-ink">Paket Premium</h2>
-                    <p class="text-sm text-muted">Membership Premium terpisah dari layanan/paket konseling. Pengajuan akan ditinjau admin GROWTHEDUH; belum ada pembayaran online.</p>
+                    <p class="text-sm text-muted">Membership Premium terpisah dari pemesanan sesi konseling dan tidak termasuk sesi konseling.</p>
                 </div>
+                <x-simulation-banner>Pembelian membership menggunakan simulasi pembayaran.</x-simulation-banner>
 
                 <div class="grid gap-5 lg:grid-cols-3">
-                    {{-- Free --}}
                     <div class="card flex flex-col p-6">
                         <x-membership-badge :level="MembershipLevel::Free" class="self-start" />
                         <p class="mt-4 font-display text-2xl text-ink">Gratis</p>
@@ -85,11 +90,15 @@
                     </div>
 
                     @forelse ($plans as $plan)
-                        @php $pending = in_array($plan->id, $pendingPlanIds, true); @endphp
                         <div class="card relative flex flex-col p-6 ring-1 ring-bud/30">
                             <x-membership-badge :level="MembershipLevel::Premium" class="self-start" />
                             <p class="mt-4 text-lg font-semibold text-ink">{{ $plan->name }}</p>
-                            <p class="font-display text-2xl text-ink">{{ $plan->priceLabel() }} <span class="text-sm font-sans text-muted">/ {{ $plan->durationLabel() }}</span></p>
+                            @if ($plan->price !== null)
+                                <p class="font-display text-3xl text-ink">{{ $plan->priceLabel() }}</p>
+                                <p class="text-sm text-muted">{{ $plan->priceBreakdown()['included'] ? 'Sudah termasuk PPN '.rtrim(rtrim(number_format($plan->tax_rate, 2, ',', '.'), '0'), ',').'%' : 'Belum termasuk PPN' }} · {{ $plan->durationLabel() }} ({{ $plan->duration_days }} hari)</p>
+                            @else
+                                <p class="font-display text-2xl text-ink">Harga belum tersedia</p>
+                            @endif
                             @if ($plan->promo_text)
                                 <p class="mt-2 inline-flex self-start rounded-full bg-sand-soft px-2.5 py-0.5 text-xs font-semibold text-[#8a6d1f]">{{ $plan->promo_text }}</p>
                             @endif
@@ -103,16 +112,19 @@
                                     <li class="flex items-start gap-2"><x-ui-icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-bud" /> <span>{{ $benefit->name }}@if ($benefit->detail())<span class="block text-xs text-muted">{{ $benefit->detail() }}</span>@endif</span></li>
                                 @endforeach
                             </ul>
-                            @if ($pending)
-                                <p class="mt-6 rounded-xl bg-sand-soft px-4 py-2.5 text-center text-sm font-medium text-[#8a6d1f]">Pengajuan menunggu tinjauan</p>
-                            @else
-                                <form method="post" action="{{ route('patient.membership.request') }}" class="mt-6" data-loading-form>
+                            @if ($plan->isPurchasable())
+                                <form method="post" action="{{ route('patient.membership.checkout') }}" class="mt-6" data-loading-form>
                                     @csrf
                                     <input type="hidden" name="membership_plan_id" value="{{ $plan->id }}">
-                                    <x-submit-button class="w-full" loading="Mengirim…">
-                                        <x-ui-icon name="send" class="h-4 w-4" /> {{ $isPremium ? 'Ajukan perpanjangan' : 'Ajukan '.$plan->name }}
+                                    <x-submit-button class="w-full" loading="Menyiapkan…">
+                                        <x-ui-icon name="crown" class="h-4 w-4" /> {{ $isPremium || $expired ? 'Perpanjang' : 'Langganan' }} {{ $plan->name }}
                                     </x-submit-button>
                                 </form>
+                                @if ($isPremium)
+                                    <p class="mt-2 text-center text-xs text-muted">Masa aktif baru dimulai setelah periode saat ini berakhir.</p>
+                                @endif
+                            @else
+                                <p class="mt-6 rounded-xl bg-canvas px-4 py-2.5 text-center text-sm text-muted">Belum dapat dibeli — hubungi admin.</p>
                             @endif
                         </div>
                     @empty
@@ -122,40 +134,8 @@
             </section>
 
             <div class="grid items-start gap-6 lg:grid-cols-2">
-                {{-- Requests --}}
-                <section id="pengajuan" class="space-y-4" aria-labelledby="judul-pengajuan">
-                    <h2 id="judul-pengajuan" class="text-lg font-semibold text-ink">Riwayat pengajuan</h2>
-                    @forelse ($requests as $item)
-                        <article class="card p-5">
-                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                <div>
-                                    <p class="font-semibold text-ink">{{ $item->planName() }}</p>
-                                    <p class="text-xs text-muted">Diajukan {{ $item->requested_at->translatedFormat('j F Y, H:i') }}</p>
-                                </div>
-                                <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 {{ $statusStyles[$item->status->color()] }}">{{ $item->status->label() }}</span>
-                            </div>
-                            @if ($item->status === RequestStatus::Rejected && $item->rejection_reason)
-                                <p class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-danger">Alasan: {{ $item->rejection_reason }}</p>
-                            @endif
-                            @if ($item->reviewed_at)
-                                <p class="mt-2 text-xs text-muted">Ditinjau {{ $item->reviewed_at->translatedFormat('j F Y') }}</p>
-                            @endif
-                            @if ($item->status === RequestStatus::Pending)
-                                <form method="post" action="{{ route('patient.membership.cancel', $item->id) }}" class="mt-3">
-                                    @csrf
-                                    <button type="submit" class="text-sm font-medium text-danger hover:underline">Batalkan pengajuan</button>
-                                </form>
-                            @endif
-                        </article>
-                    @empty
-                        <x-empty-state icon="inbox" title="Belum ada pengajuan" description="Pengajuan Premium yang Anda kirim akan muncul di sini beserta statusnya." />
-                    @endforelse
-                    @include('partials.pagination', ['paginator' => $requests])
-                </section>
-
-                {{-- Subscription history --}}
                 <section id="riwayat" class="space-y-4" aria-labelledby="judul-riwayat">
-                    <h2 id="judul-riwayat" class="text-lg font-semibold text-ink">Riwayat membership Premium</h2>
+                    <h2 id="judul-riwayat" class="text-lg font-semibold text-ink">Riwayat membership</h2>
                     @forelse ($subscriptions as $sub)
                         @php $st = $sub->effectiveStatus(); @endphp
                         <article class="card p-5">
@@ -164,16 +144,35 @@
                                     <p class="font-semibold text-ink">{{ $sub->planName() }}</p>
                                     <p class="text-sm text-muted">{{ $sub->starts_at->translatedFormat('j M Y') }} – {{ $sub->ends_at->translatedFormat('j M Y') }}</p>
                                 </div>
-                                <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 {{ $statusStyles[$st->color()] }}">
-                                    {{ $st === \App\Enums\Membership\SubscriptionStatus::Active && $sub->starts_at->isFuture() ? 'Dimulai '.$sub->starts_at->translatedFormat('j M Y') : $st->label() }}
-                                </span>
+                                <x-status-pill :color="$st->color()" :label="$st === SubscriptionStatus::Active && $sub->starts_at->isFuture() ? 'Dimulai '.$sub->starts_at->translatedFormat('j M Y') : $st->label()" />
                             </div>
-                            <p class="mt-2 text-xs text-muted">{{ $sub->activation_type->label() }}</p>
+                            <p class="mt-2 text-xs text-muted">{{ $sub->activation_type->label() }}@if ($sub->amount !== null && ! $sub->activation_type->isGrant()) · {{ \App\Support\Money::format($sub->amount) }}@endif</p>
                         </article>
                     @empty
                         <x-empty-state icon="history" title="Belum ada riwayat Premium" description="Setiap periode Premium yang pernah Anda miliki akan tercatat di sini." />
                     @endforelse
                     @include('partials.pagination', ['paginator' => $subscriptions])
+                </section>
+
+                <section class="space-y-4" aria-labelledby="judul-pembelian">
+                    <div class="flex items-end justify-between gap-3">
+                        <h2 id="judul-pembelian" class="text-lg font-semibold text-ink">Pembelian membership</h2>
+                        <a href="{{ route('patient.transactions.index', ['jenis' => 'membership']) }}" class="text-sm font-medium text-brand hover:underline">Semua transaksi</a>
+                    </div>
+                    @forelse ($purchases as $tx)
+                        <a href="{{ route('patient.payments.show', $tx) }}" class="card flex items-center justify-between gap-3 p-4 transition hover:shadow-lift">
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-semibold text-ink">{{ $tx->description }}</p>
+                                <p class="text-xs text-muted">{{ $tx->reference }} · {{ $tx->created_at->translatedFormat('j M Y H:i') }}</p>
+                            </div>
+                            <div class="shrink-0 text-right">
+                                <p class="text-sm font-semibold text-ink">{{ $tx->money('total') }}</p>
+                                <x-status-pill :color="$tx->status->color()" :label="$tx->status->label()" />
+                            </div>
+                        </a>
+                    @empty
+                        <x-empty-state icon="receipt" title="Belum ada pembelian" description="Pembelian membership Premium Anda akan tercatat di sini." />
+                    @endforelse
 
                     @if ($notifications->isNotEmpty())
                         <div class="card p-5">

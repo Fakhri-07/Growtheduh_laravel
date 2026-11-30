@@ -93,6 +93,50 @@
                         </form>
                     </section>
 
+                    <section class="card p-6 sm:p-8" aria-labelledby="judul-jadwal">
+                        <div class="flex items-start gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand"><x-ui-icon name="calendar-clock" class="h-5 w-5" /></span>
+                            <div>
+                                <h2 id="judul-jadwal" class="text-lg font-semibold text-ink">Jadwal konseling</h2>
+                                <p class="text-sm text-muted">Booking yang sudah dibayar (simulasi) untuk Anda. Tambahkan tautan Zoom / Google Meet bila diperlukan.</p>
+                            </div>
+                        </div>
+                        @php $mErr = $errors->getBag('meeting'); @endphp
+                        @if ($mErr->any())
+                            <p role="alert" class="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-danger">{{ $mErr->first() }}</p>
+                        @endif
+                        <div class="mt-5 space-y-4">
+                            @forelse ($bookings as $b)
+                                <details class="rounded-xl border border-line p-4">
+                                    <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-2">
+                                        <span>
+                                            <span class="block text-sm font-semibold text-ink">{{ $b->scheduleLabel() }}</span>
+                                            <span class="block text-xs text-muted">{{ $b->reference }} · {{ $b->serviceName() }} · {{ $b->sessions }} sesi</span>
+                                        </span>
+                                        <span class="flex items-center gap-2">
+                                            @if ($b->meeting_url)<x-status-pill color="info" :label="$b->meetingLabel()" />@endif
+                                            <x-status-pill :color="$b->status->color()" :label="$b->status->label()" />
+                                        </span>
+                                    </summary>
+                                    <form method="post" action="{{ route('doctor.bookings.meeting', $b) }}" class="mt-4 grid gap-3 sm:grid-cols-3">
+                                        @csrf
+                                        @method('put')
+                                        <select name="meeting_platform" class="input" aria-label="Platform">
+                                            <option value="zoom" @selected($b->meeting_platform === 'zoom')>Zoom</option>
+                                            <option value="google_meet" @selected($b->meeting_platform === 'google_meet')>Google Meet</option>
+                                            <option value="other" @selected($b->meeting_platform === 'other')>Lainnya</option>
+                                        </select>
+                                        <input name="meeting_url" type="url" value="{{ $b->meeting_url }}" placeholder="https://…" class="input sm:col-span-2" aria-label="Tautan konsultasi">
+                                        <textarea name="meeting_instructions" rows="2" maxlength="1000" placeholder="Instruksi (opsional)" class="input sm:col-span-3" aria-label="Instruksi">{{ $b->meeting_instructions }}</textarea>
+                                        <button class="btn-outline sm:col-span-3 sm:justify-self-start">Simpan tautan</button>
+                                    </form>
+                                </details>
+                            @empty
+                                <x-empty-state icon="calendar-clock" title="Belum ada jadwal" description="Booking yang sudah dibayar untuk Anda akan tampil di sini." />
+                            @endforelse
+                        </div>
+                    </section>
+
                     @include('dashboard.partials.password-form')
                 </div>
             </div>

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\LogsAdminChanges;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,11 +15,60 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class MembershipPlan extends Model
 {
-    protected $fillable = ['name', 'slug', 'description', 'price', 'duration_days', 'membership_level', 'promo_text', 'is_active', 'sort_order'];
+    use LogsAdminChanges;
+
+    public function auditedFields(): array
+    {
+        return ['name', 'price', 'price_includes_tax', 'tax_rate', 'duration_days', 'is_active'];
+    }
+
+    protected $fillable = ['name', 'slug', 'description', 'price', 'price_includes_tax', 'tax_rate', 'duration_days', 'membership_level', 'promo_text', 'is_active', 'sort_order'];
 
     protected function casts(): array
     {
-        return ['price' => 'decimal:2', 'duration_days' => 'integer', 'is_active' => 'boolean', 'sort_order' => 'integer'];
+        return ['price' => 'decimal:2', 'price_includes_tax' => 'boolean', 'tax_rate' => 'decimal:2', 'duration_days' => 'integer', 'is_active' => 'boolean', 'sort_order' => 'integer'];
+    }
+
+    /** A plan can be bought online (simulated) only when active and priced. */
+    public function isPurchasable(): bool
+    {
+        return $this->is_active && $this->price !== null && (float) $this->price > 0;
+    }
+
+    /**
+     * Server-side price/tax breakdown. When the price includes PPN, the tax is
+     * extracted from it (never added on top): base = price / (1 + rate).
+     *
+     * @return array{base: float, tax: float, total: float, rate: float, included: bool}
+     */
+    public function priceBreakdown(): array
+    {
+        return self::taxBreakdown((float) $this->price, (float) $this->tax_rate, (bool) $this->price_includes_tax);
+    }
+
+    public static function taxBreakdown(float $price, float $rate, bool $included): array
+    {
+        $rate = max(0.0, $rate);
+        if ($included) {
+            $base = round($price / (1 + $rate / 100), 2);
+
+            return ['base' => $base, 'tax' => round($price - $base, 2), 'total' => round($price, 2), 'rate' => $rate, 'included' => true];
+        }
+        $tax = round($price * $rate / 100, 2);
+
+        return ['base' => round($price, 2), 'tax' => $tax, 'total' => round($price + $tax, 2), 'rate' => $rate, 'included' => false];
+    }
+
+    /** e.g. "Rp367.000 — Sudah termasuk PPN 11%". */
+    public function priceWithTaxLabel(): string
+    {
+        if ($this->price === null) {
+            return 'Hubungi admin';
+        }
+        $b = $this->priceBreakdown();
+        $rate = rtrim(rtrim(number_format($b['rate'], 2, ',', '.'), '0'), ',');
+
+        return self::formatPrice($b['total']).($b['included'] ? " — Sudah termasuk PPN {$rate}%" : " — termasuk PPN {$rate}%");
     }
 
     public function benefits(): HasMany
@@ -55,7 +106,7 @@ class MembershipPlan extends Model
 
     public static function formatPrice(mixed $price): string
     {
-        return $price === null ? 'Hubungi admin' : 'Rp '.number_format((float) $price, 0, ',', '.');
+        return $price === null ? 'Hubungi admin' : Money::format($price);
     }
 
     public function durationLabel(): string
@@ -75,6 +126,8 @@ class MembershipPlan extends Model
             'name' => $this->name,
             'slug' => $this->slug,
             'price' => $this->price === null ? null : (string) $this->price,
+            'price_includes_tax' => (bool) $this->price_includes_tax,
+            'tax_rate' => (string) $this->tax_rate,
             'duration_days' => $this->duration_days,
             'membership_level' => $this->membership_level,
             'benefits' => $this->activeBenefits()->map(fn (MembershipBenefit $b) => [

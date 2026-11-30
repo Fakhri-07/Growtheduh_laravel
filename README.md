@@ -74,28 +74,43 @@ where the user lands:
 - Forgot password: `/lupa-kata-sandi`. Emails need working `MAIL_*` settings in `.env`; with
   `MAIL_MAILER=log` (local) the reset link is written to `storage/logs/laravel.log`.
 
-## Membership (Free / Premium) — no payments yet
+## Membership, counseling booking & SIMULATED payments
 
-- Every patient is **Free** by default (no record needed). **Premium** exists only as a subscription
-  granted by an admin — by approving a patient's request or with *Berikan Premium*. Nothing is paid
-  online and no screen claims a payment; plan prices are display information.
-- Patient page: `/pasien/membership` (status, plans, Free vs Premium, request / cancel, history,
-  notifications). The patient dashboard shows the badge and dates.
-- Admin → **Membership**: *Pengajuan Premium* (approve / reject with reason), *Member Premium*
-  (history, filters, *Berikan Premium*, cancel), *Paket membership*, *Manfaat Premium*, *Log aktivitas*;
-  dashboard stats (no revenue figures).
-- Premium is checked live on every request (`App\Services\MembershipService`), so an ended period never
-  grants anything. Renewals before expiry start when the current period ends.
-- Benefits: Premium-only articles (toggle *Khusus member Premium* on an article) and service discounts
-  (configured per benefit, calculated server-side by `MembershipService::discountFor()`; not applied
-  anywhere yet because services have no online checkout). Priority booking / extra duration can be
-  configured but are marked "segera hadir" — there is no booking system yet.
-- Starting plans: `php artisan db:seed --class=MembershipPlanSeeder` (runs with `migrate --seed`; never
-  overwrites admin edits; prices start empty = "Hubungi admin").
-- Expiry + reminders (7 and 3 days, `MEMBERSHIP_REMINDER_DAYS`): `php artisan membership:process`,
-  scheduled hourly — needs the Laravel scheduler cron on the server (see DEPLOY-CPANEL.md).
-- Future payments: add a payment flow that calls `MembershipService::grant()` with a new
-  `ActivationType` (e.g. `payment`); requests, subscriptions, snapshots and logs stay as they are.
+> **Development phase: every payment is a simulation.** "Bayar Sekarang" marks the transaction paid
+> through `SimulatedPaymentGateway` — no money moves, no card/bank/OTP data is ever asked. Every
+> transaction is stored with `is_simulated = true` and labelled "SIMULASI" on every screen and report.
+
+**Premium membership (one-time purchase).** `/pasien/membership` → *Langganan* → payment summary →
+*Bayar Sekarang* → Premium is active immediately (no admin approval). Default plan: *Premium Bulanan*,
+Rp367.000 **including** 11% PPN (tax is extracted from the price, never added twice), 30 days — all
+editable in Admin → Membership → *Paket membership*. Renewing before expiry starts after the current
+period; after expiry it starts now. Expired Premium stops immediately (checked live), history is kept.
+Admins can still grant (recorded as grants, never purchases), change the end date, or revoke — all logged.
+
+**Counseling booking.** `/pasien/konseling` → service → psychologist (active + verified, assigned to the
+service or all when none are assigned) → date & slot (`config/counseling.php`) → payment → booking
+*confirmed*. The price per session (default Rp225.000) is set per service in Admin → Layanan; the price,
+any Premium discount and the psychologist are frozen on the booking. An unpaid booking holds its slot for
+30 minutes (Admin → Pengaturan situs), then expires (`counseling:expire-unpaid`, every 5 minutes).
+After payment the patient gets a **WhatsApp button** to the official number from Admin → Pengaturan situs,
+pre-filled with the booking code, psychologist, service and time (no personal data). Admins — or the
+booking's psychologist from their dashboard — can add a Zoom / Google Meet link manually (no API).
+
+**Revenue sharing (accounting only, no payouts).** Admin → Konseling & Keuangan → *Aturan bagi hasil*:
+psychologist % + GROWTHEDUH % must equal 100; precedence psychologist+service → psychologist → service →
+global. Each paid counseling transaction gets a frozen `doctor_earnings` snapshot; later rule changes never
+alter it. Membership revenue is reported separately and never split. Reports: *Pendapatan psikolog*,
+dashboard widget, *Transaksi (simulasi)* with CSV export, *Log keuangan* (all admin price/tax/rule/contact
+changes).
+
+**Starting data:** `php artisan db:seed --class=MembershipPlanSeeder` and
+`php artisan db:seed --class=CounselingSeeder` (both only fill missing values). `DummyUserSeeder`
+(local only) also adds an example 70/30 global rule — set the real split in the admin.
+
+**Future real payments:** implement `App\Services\Payments\PaymentGateway` for the provider, bind it in
+`AppServiceProvider`, and mark transactions paid from the provider's webhook via `PaymentService`
+(bookings, memberships, snapshots and revenue sharing stay unchanged). Real payouts need a settlement
+module on top of `doctor_earnings`.
 
 ### Test accounts (local development only)
 

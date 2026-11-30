@@ -5,9 +5,12 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Doctor\DashboardController as DoctorDashboardController;
+use App\Http\Controllers\Patient\CounselingController as PatientCounselingController;
 use App\Http\Controllers\Patient\DashboardController as PatientDashboardController;
 use App\Http\Controllers\Patient\MembershipController as PatientMembershipController;
+use App\Http\Controllers\Patient\PaymentController as PatientPaymentController;
 use App\Http\Controllers\Patient\ReviewController as PatientReviewController;
+use App\Http\Controllers\Patient\TransactionController as PatientTransactionController;
 use App\Http\Controllers\SiteController;
 use Illuminate\Support\Facades\Route;
 
@@ -64,16 +67,28 @@ Route::middleware('auth')->group(function () {
         Route::get('/ulasan', [PatientReviewController::class, 'index'])->name('reviews.index');
         Route::post('/ulasan', [PatientReviewController::class, 'store'])->middleware('throttle:5,10')->name('reviews.store');
 
-        // Membership: view + request Premium (activation is done by an admin; no payment).
+        // Membership: status + one-time Premium purchase (SIMULATED payment).
         Route::get('/membership', [PatientMembershipController::class, 'index'])->name('membership.index');
-        Route::post('/membership/pengajuan', [PatientMembershipController::class, 'store'])->middleware('throttle:10,10')->name('membership.request');
-        Route::post('/membership/pengajuan/{membershipRequest}/batal', [PatientMembershipController::class, 'cancel'])
-            ->whereNumber('membershipRequest')->middleware('throttle:10,10')->name('membership.cancel');
+        Route::post('/membership/beli', [PatientMembershipController::class, 'checkout'])->middleware('throttle:20,10')->name('membership.checkout');
+
+        // Counseling booking.
+        Route::get('/konseling', [PatientCounselingController::class, 'index'])->name('counseling.index');
+        Route::get('/konseling/pesan', [PatientCounselingController::class, 'create'])->name('counseling.create');
+        Route::post('/konseling/pesan', [PatientCounselingController::class, 'store'])->middleware('throttle:20,10')->name('counseling.store');
+        Route::get('/konseling/{reference}', [PatientCounselingController::class, 'show'])->name('counseling.show');
+
+        // Simulated payment ("Bayar Sekarang") + transaction history.
+        Route::get('/pembayaran/{reference}', [PatientPaymentController::class, 'show'])->name('payments.show');
+        Route::post('/pembayaran/{reference}/bayar', [PatientPaymentController::class, 'pay'])->middleware('throttle:30,10')->name('payments.pay');
+        Route::post('/pembayaran/{reference}/batal', [PatientPaymentController::class, 'cancel'])->middleware('throttle:30,10')->name('payments.cancel');
+        Route::get('/transaksi', [PatientTransactionController::class, 'index'])->name('transactions.index');
     });
 
     Route::prefix('dokter')->name('doctor.')->middleware(['role:doctor', 'doctor.verified'])->group(function () {
         Route::redirect('/', '/dokter/dashboard')->name('index');
         Route::get('/dashboard', [DoctorDashboardController::class, 'show'])->name('dashboard');
         Route::put('/profil', [DoctorDashboardController::class, 'update'])->name('profile.update');
+        // The psychologist adds a Zoom / Google Meet link to their own confirmed booking.
+        Route::put('/booking/{reference}/tautan', [DoctorDashboardController::class, 'meeting'])->name('bookings.meeting');
     });
 });

@@ -10,6 +10,7 @@ use App\Services\MembershipException;
 use App\Services\MembershipService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -19,6 +20,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use UnitEnum;
 
 /**
@@ -74,9 +76,25 @@ class SubscriptionResource extends Resource
                 SelectFilter::make('activation_type')->label('Jenis aktivasi')->options(ActivationType::options()),
             ])
             ->recordActions([
-                Action::make('cancel')->label('Batalkan')->icon(Heroicon::OutlinedNoSymbol)->color('danger')
+                Action::make('adjust')->label('Ubah berakhir')->icon(Heroicon::OutlinedCalendarDays)->color('gray')
                     ->visible(fn (Subscription $r) => $r->status === SubscriptionStatus::Active && $r->ends_at->isFuture())
-                    ->schema([Textarea::make('reason')->label('Alasan pembatalan')->required()->maxLength(500)])
+                    ->fillForm(fn (Subscription $r) => ['ends_at' => $r->ends_at])
+                    ->schema([
+                        DateTimePicker::make('ends_at')->label('Tanggal berakhir baru')->seconds(false)->required(),
+                        Textarea::make('reason')->label('Alasan (tercatat di log)')->required()->maxLength(500),
+                    ])
+                    ->action(function (Subscription $record, array $data, Action $action) {
+                        try {
+                            app(MembershipService::class)->adjustEndDate($record, auth()->user(), Carbon::parse($data['ends_at']), (string) $data['reason']);
+                            Notification::make()->success()->title('Tanggal berakhir diperbarui')->send();
+                        } catch (MembershipException $e) {
+                            Notification::make()->danger()->title($e->getMessage())->send();
+                            $action->halt();
+                        }
+                    }),
+                Action::make('cancel')->label('Cabut Premium')->icon(Heroicon::OutlinedNoSymbol)->color('danger')
+                    ->visible(fn (Subscription $r) => $r->status === SubscriptionStatus::Active && $r->ends_at->isFuture())
+                    ->schema([Textarea::make('reason')->label('Alasan pencabutan')->required()->maxLength(500)])
                     ->action(function (Subscription $record, array $data) {
                         try {
                             app(MembershipService::class)->cancelSubscription($record, auth()->user(), (string) $data['reason']);

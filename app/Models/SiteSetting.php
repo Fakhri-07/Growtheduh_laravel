@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\CleansUpUploads;
+use App\Models\Concerns\LogsAdminChanges;
 use App\Support\Media;
 use App\Support\WhatsApp;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +12,15 @@ use Illuminate\Support\Facades\Cache;
 /** Single-row table (id = 1) holding brand, contact and page content. */
 class SiteSetting extends Model
 {
+    use LogsAdminChanges;
+
+    /** Contact + financial settings are audited (Admin → Log keuangan). */
+    public function auditedFields(): array
+    {
+        return ['whatsapp_number', 'consultation_contact_method', 'default_session_price', 'default_membership_price',
+            'default_membership_tax_rate', 'default_membership_duration_days', 'booking_payment_window_minutes'];
+    }
+
     use CleansUpUploads;
 
     /** Image columns stored on the "uploads" disk. */

@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\Role;
+use App\Models\RevenueSharingRule;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,12 @@ class DummyUserSeeder extends Seeder
 
             $patient = $this->account('patient@growtheduh.test', 'Budi Santoso', 'Patient123!', Role::Patient);
             $patient->patientProfile()->updateOrCreate([], ['phone' => '081234567890']);
+
+            // Example global revenue split for local testing only — set the real one in Admin → Aturan bagi hasil.
+            RevenueSharingRule::query()->firstOrCreate(['name' => 'Contoh global (development)'], [
+                'doctor_percentage' => 70, 'platform_percentage' => 30, 'is_active' => true,
+                'notes' => 'Contoh untuk pengujian lokal. Ganti dengan persentase yang disepakati.',
+            ]);
         });
 
         $this->command?->info('Akun uji dibuat: admin@growtheduh.test, doctor@growtheduh.test, patient@growtheduh.test (khusus lokal).');

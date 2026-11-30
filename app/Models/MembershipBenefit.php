@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Membership\BenefitType;
+use App\Models\Concerns\LogsAdminChanges;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class MembershipBenefit extends Model
 {
+    use LogsAdminChanges;
+
+    public function auditedFields(): array
+    {
+        return ['membership_plan_id', 'benefit_type', 'discount_type', 'benefit_value', 'max_discount', 'min_purchase', 'configuration', 'starts_at', 'ends_at', 'is_active'];
+    }
+
     public const DISCOUNT_PERCENTAGE = 'percentage';
 
     public const DISCOUNT_FIXED = 'fixed';
